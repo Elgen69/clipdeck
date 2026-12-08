@@ -1,6 +1,6 @@
 {
-  "name": "Video Player & Downloader",
-  "short_name": "Player",
+  "name": "ClipDeck",
+  "short_name": "ClipDeck",
   "description": "Save video and audio from almost any site, upscale it, and watch it in a keyboard-first player.",
   "start_url": "./",
   "display": "standalone",

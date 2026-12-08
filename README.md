@@ -1,6 +1,6 @@
-# Video Player & Downloader
+# ClipDeck
 
-Universal media downloader (inspired by `cobalt.tools`, powered by `yt-dlp` + `ffmpeg` + `curl_cffi` so it works across **any** social media or video site) paired with a custom keyboard-first **Video Player** and a **pluggable Storage + Vector/RAG-ready Database layer**.
+Universal media downloader (inspired by `cobalt.tools`, powered by `yt-dlp` + `ffmpeg` + `curl_cffi` so it works across **any** social media or video site) paired with a custom keyboard-first **Video Player**, GPU/AI **Upscaler**, **ElevenLabs Voice Detective**, and a **pluggable Storage + Vector/RAG-ready Database layer**.
 
 ---
 

@@ -1,4 +1,4 @@
-# AGENTS.md — Video Player & Downloader
+# AGENTS.md — ClipDeck
 
 Rules for any engineer or AI coding agent working in this repository.
 

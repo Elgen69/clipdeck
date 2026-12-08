@@ -1,4 +1,4 @@
-# CLAUDE.md — Video Player & Downloader
+# CLAUDE.md — ClipDeck
 
 Claude Code loads this file automatically. It follows the exact rules in [`AGENTS.md`](AGENTS.md).
 
