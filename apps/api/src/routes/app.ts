@@ -15,7 +15,7 @@ import { queue } from "../queue/jobs.js";
 import { stores } from "../storage/adapters.js";
 import { MEDIA_EXTS, registerFile } from "../storage/library.js";
 import { getTunnel, tunnelUrl } from "../tunnels.js";
-import { baseUrl } from "./cobalt.js";
+import { baseUrl } from "./download.js";
 
 /** Routes our extensions under /api/*. Returns false when nothing matched. */
 export async function handleApp(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {

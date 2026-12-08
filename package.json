@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "license": "MIT",
-  "description": "cobalt-compatible media downloader (yt-dlp + ffmpeg) with a processing queue, library, remux tool and a keyboard-first player.",
+  "description": "ClipDeck — universal media downloader (yt-dlp + ffmpeg) with a processing queue, library, remux tool, upscaler, voice detective, and keyboard-first player.",
   "packageManager": "pnpm@9.0.0",
   "type": "module",
   "scripts": {

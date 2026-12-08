@@ -1,8 +1,8 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import {
   FEATURED_SERVICES,
-  parseCobaltRequest,
-  type CobaltResponse,
+  parseDownloadRequest,
+  type DownloadResponse,
   type ErrorCode,
   type InstanceInfo,
   type PickerResponse,
@@ -22,12 +22,12 @@ export function baseUrl(req: IncomingMessage) {
 }
 
 const fail = (res: ServerResponse, code: ErrorCode, context?: { service?: string; limit?: number }, status = 400) =>
-  sendJson(res, status, { status: "error", error: { code, ...(context ? { context } : {}) } } satisfies CobaltResponse);
+  sendJson(res, status, { status: "error", error: { code, ...(context ? { context } : {}) } } satisfies DownloadResponse);
 
 /** GET / */
 export function instanceInfo(req: IncomingMessage, res: ServerResponse) {
   const info: InstanceInfo = {
-    cobalt: { version: config.version, url: baseUrl(req), startTime, services: [...FEATURED_SERVICES] },
+    clipdeck: { version: config.version, url: baseUrl(req), startTime, services: [...FEATURED_SERVICES] },
     git: { commit: "unknown", branch: "main", remote: "local" },
     vpd: { mode: config.appMode, library: !config.isPublic, serverEnhance: config.enhanceEnabled, cookies: !config.isPublic },
   };
@@ -52,7 +52,7 @@ export async function requestMedia(req: IncomingMessage, res: ServerResponse) {
   } catch {
     return fail(res, "error.api.invalid_body");
   }
-  const parsed = parseCobaltRequest(body);
+  const parsed = parseDownloadRequest(body);
   if (!parsed.ok) return fail(res, parsed.code);
   const request = parsed.value;
   const owner = clientOwner(req);
@@ -102,9 +102,9 @@ export async function requestMedia(req: IncomingMessage, res: ServerResponse) {
   const tunnel = createTunnel({ request, service: info.service, title: info.title, filename: info.filename, owner });
   if (config.isPublic) tunnel.home = path.join(ephemeralDir, tunnel.id);
   const url = tunnelUrl(base, tunnel);
-  // Unlike cobalt's live proxy, we download to the library right away; the tunnel serves the finished file.
+  // Download into the library right away; the signed tunnel serves the finished file.
   queue.start(tunnel, url);
-  sendJson(res, 200, { status: "tunnel", url, filename: info.filename } satisfies CobaltResponse);
+  sendJson(res, 200, { status: "tunnel", url, filename: info.filename } satisfies DownloadResponse);
 }
 
 /** POST /session: Turnstile isn't used on a local instance. */

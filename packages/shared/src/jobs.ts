@@ -1,11 +1,11 @@
-import type { DownloadMode } from "./cobalt.js";
+import type { DownloadMode } from "./download.js";
 
-/** extension: processing queue (cobalt has no server-side queue API). */
+/** Server-side processing queue types. */
 export type JobStatus = "queued" | "downloading" | "processing" | "done" | "error" | "cancelled";
 
 export interface Job {
   id: string;
-  /** "download" (cobalt tunnel) or "enhance" (upscale of a library item); missing = download */
+  /** "download" (media tunnel) or "enhance" (upscale of a library item); missing = download */
   kind?: "download" | "enhance";
   tunnelId: string;
   /** signed `/tunnel` url; GET it to save the finished file */

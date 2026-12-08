@@ -1,9 +1,9 @@
 # API Reference
 
-`apps/api` exposes a **cobalt-compatible HTTP API** on `http://127.0.0.1:9000` (default) backed by local `yt-dlp` and `ffmpeg`, plus application extensions under `/api/*` for the processing queue, local library, range streaming, and lossless remuxing.
+`apps/api` exposes the **ClipDeck HTTP API** on `http://127.0.0.1:9000` (default) backed by local `yt-dlp` and `ffmpeg`, plus endpoints under `/api/*` for the processing queue, local library, range streaming, upscaling, voice matching, and lossless remuxing.
 
 TypeScript source of truth for all schemas:
-- [`packages/shared/src/cobalt.ts`](../packages/shared/src/cobalt.ts)
+- [`packages/shared/src/download.ts`](../packages/shared/src/download.ts)
 - [`packages/shared/src/jobs.ts`](../packages/shared/src/jobs.ts)
 - [`packages/shared/src/media.ts`](../packages/shared/src/media.ts)
 
@@ -17,7 +17,7 @@ TypeScript source of truth for all schemas:
 
 ---
 
-## Cobalt-Compatible Endpoints
+## Core Endpoints
 
 ### `GET /` — Instance Info
 
@@ -26,7 +26,7 @@ Returns server metadata, startup timestamp, and the curated list of featured ser
 **Response `200 OK` (`InstanceInfo`):**
 ```json
 {
-  "cobalt": {
+  "clipdeck": {
     "version": "0.1.0",
     "url": "http://127.0.0.1:9000",
     "startTime": "1796670000000",
@@ -46,7 +46,7 @@ Returns server metadata, startup timestamp, and the curated list of featured ser
 
 Probes the given URL via `yt-dlp`, validates options, and returns either a `tunnel` (single media item, queued for download immediately), a `picker` (playlists / multi-entry posts), or an `error`.
 
-#### Request Body (`CobaltRequest`)
+#### Request Body (`DownloadRequest`)
 
 Only `url` is required. Unknown enum values or wrong types return `400` with `error.api.invalid_body`.
 
@@ -174,7 +174,7 @@ Returns server health and configured media directory.
 
 ## Error Codes
 
-Defined in `ERROR_CODES` (`packages/shared/src/cobalt.ts`):
+Defined in `ERROR_CODES` (`packages/shared/src/download.ts`):
 
 | Code | Meaning |
 |---|---|

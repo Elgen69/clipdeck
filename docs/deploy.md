@@ -12,7 +12,7 @@ What runs:
 
 | | local (default) | public |
 |---|---|---|
-| processing queue | everyone sees everything | each visitor sees only their own jobs (random per-browser id; IP for plain cobalt clients) |
+| processing queue | everyone sees everything | each visitor sees only their own jobs (random per-browser id; IP for direct API clients) |
 | library, player library, `/api/media*` | on | **off (404)**; downloads are handed to the visitor and deleted when the tunnel expires (`TUNNEL_LIFESPAN`, 1 h) |
 | links to localhost / private networks | allowed | refused (`error.api.link.invalid`); yt-dlp's generic extractor off |
 | `cookiesFromBrowser` | honoured | ignored |

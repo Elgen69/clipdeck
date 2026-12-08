@@ -1,25 +1,23 @@
-# Cobalt 11.x Parity Audit & Roadmap (Making Ours Better)
+# Downloader Architecture & Feature Roadmap
 
-Audited directly against [`imputnet/cobalt`](https://github.com/imputnet/cobalt) (v11.x) vs. our current TypeScript monorepo (`apps/api`, `apps/web`, `packages/shared`).
-
-> **License note:** `imputnet/cobalt` is licensed under **AGPL-3.0**. We use its public docs and feature set strictly as a behavioral reference and implement every capability cleanly on our own `yt-dlp` + `ffmpeg` + TypeScript stack — no AGPL source files or artwork copied.
+Audit and roadmap for ClipDeck's TypeScript monorepo (`apps/api`, `apps/web`, `packages/shared`).
 
 ---
 
-## 1. Where We Already Beat Cobalt
+## 1. Core Architectural Advantages
 
-| Capability | Cobalt 11.x | Our App |
+| Capability | Typical Web Downloader | ClipDeck |
 |---|---|---|
-| **YouTube SABR & PO-token resilience** | Breaks frequently on custom Node Innertube code | Powered by `yt-dlp` + `yt-dlp-ejs` + `curl_cffi` + `cookiesFromBrowser` + 1-command `pnpm tools:update` |
-| **Site coverage** | 21 hardcoded extractors | Curated 21 featured + **1,000+ sites** via `yt-dlp` |
+| **YouTube SABR & PO-token resilience** | Breaks frequently on hand-rolled extractors | Powered by `yt-dlp` + `yt-dlp-ejs` + `curl_cffi` + `cookiesFromBrowser` + 1-command `pnpm tools:update` |
+| **Site coverage** | ~20 hardcoded extractors | Curated 21 featured + **1,000+ sites** via `yt-dlp` |
 | **Custom Video Player** | None | Built-in keyboard-first player (draggable VSC speed pill, `A`/`D` ±0.1x, configurable skip, audio cluster, zoom/pan, PiP, saved resume) |
 | **Persistent Library & Pluggable DB** | Stateless only | Local SQLite catalog + HTTP `206` Range streaming + adapter interfaces for Postgres / Supabase / S3 / Vector DB |
 | **Auto-remux fragmented downloads** | Manual remux tab only | Automatic `ffprobe` check + lossless `ffmpeg -c copy -movflags +faststart` on every fragmented download **plus** manual Remux tab |
-| **Deterministic verification** | Manual/CI | Offline `pnpm verify` (typecheck + 27 smoke tests + Vite build) |
+| **Deterministic verification** | Manual/CI | Offline `pnpm verify` (typecheck + smoke tests + Vite build) |
 
 ---
 
-## 2. Gaps From Cobalt 11.x To Implement Next
+## 2. Next Feature Milestones
 
 ### Priority 1 — Backend Extraction & Media Pipeline (`apps/api/src/media/ytdlp.ts`)
 1. **Square-cropped Audio Cover Art (YouTube & SoundCloud):**
@@ -37,7 +35,7 @@ Audited directly against [`imputnet/cobalt`](https://github.com/imputnet/cobalt)
    - `convertGif`: convert short muted/GIF clips via ffmpeg 2-pass palette (`palettegen` / `paletteuse`) when requested.
    - `tiktokFullAudio`: map to TikTok original sound extraction flags when available.
 5. **Backwards-compatible `localProcessing` boolean parsing:**
-   - Accept boolean `true`/`false` alongside `"disabled" | "preferred" | "forced"` in `parseCobaltRequest` (matching Cobalt 11.2 compatibility).
+   - Accept boolean `true`/`false` alongside `"disabled" | "preferred" | "forced"` in `parseDownloadRequest`.
 
 ### Priority 2 — Settings & Web UX Polish (`apps/web/src/features/settings/` & `lib/`)
 1. **Rich Subtitle & Audio Dub Language Dropdowns:**
@@ -54,7 +52,7 @@ Audited directly against [`imputnet/cobalt`](https://github.com/imputnet/cobalt)
 6. **Optional i18n Framework:**
    - Lightweight typed dictionary + browser locale detection (`autoLanguage`), RTL layout support.
 
-### Priority 3 — Player & Storage Upgrades (Going Beyond Cobalt)
+### Priority 3 — Player & Storage Upgrades
 1. **Player Subtitle Overlay:** Render saved `.vtt` subtitle tracks inside `PlayerPage.tsx` with a subtitle toggle (`C` key).
 2. **In-App Storage & Vector DB Settings Tab:** View media folder path, SQLite catalog size, and plug in external Postgres/Supabase, S3/R2, or Vector DB (pgvector/Qdrant/LanceDB) credentials + "index library" backfill trigger.
 3. **Dynamic Env Reload / Tool Auto-Update Endpoint:** Expose `pnpm tools:check` status in Settings so users immediately see when `yt-dlp` needs updating after a site breaks.

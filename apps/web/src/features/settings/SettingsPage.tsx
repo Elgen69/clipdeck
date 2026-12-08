@@ -201,7 +201,7 @@ function Advanced() {
       <Section title="processing">
         <Toggle name="remuxFragmented" label="fix unseekable videos automatically" desc="losslessly remuxes fragmented mp4s (common from hls/dash sites) so scrubbing and skipping work." />
       </Section>
-      <Section title="local processing" desc="controls cobalt-compatible local processing preference. in local mode, all processing runs privately on this machine.">
+      <Section title="local processing" desc="controls how media processing is handled. in local mode, all processing runs privately on this machine.">
         <Choice name="localProcessing" options={LOCAL_PROCESSING_MODES} />
       </Section>
       {info?.vpd?.cookies !== false && (
@@ -218,9 +218,9 @@ function Advanced() {
           {info && (
             <>
               <span>version</span>
-              <span>{info.cobalt.version}</span>
+              <span>{info.clipdeck.version}</span>
               <span>started</span>
-              <span>{new Date(Number(info.cobalt.startTime)).toLocaleString()}</span>
+              <span>{new Date(Number(info.clipdeck.startTime)).toLocaleString()}</span>
             </>
           )}
         </div>

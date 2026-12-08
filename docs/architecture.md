@@ -3,7 +3,7 @@
 ## Vision
 
 Give users one clean, ad-free hub where they can:
-1. **Download media from anywhere** (YouTube, TikTok, Instagram, X/Twitter, Dailymotion, Facebook, Reddit, Vimeo, SoundCloud, etc.) with all the clean controls of `cobalt.tools`.
+1. **Download media from anywhere** (YouTube, TikTok, Instagram, X/Twitter, Dailymotion, Facebook, Reddit, Vimeo, SoundCloud, etc.) with a fast, distraction-free interface.
 2. **Automatically repair/remux containers** so every downloaded video scrubs and skips cleanly.
 3. **Watch immediately** in a fast, keyboard-first custom video player (variable speed pill, configurable skip steps, zoom/pan, audio controls, PiP).
 4. **Store and organize anywhere** — default zero-config local folder + SQLite catalog, or plug in a user-provided database, cloud bucket (S3/R2), and optional Vector DB for future semantic/RAG search.
@@ -17,11 +17,11 @@ apps/
 ├── web/                  # TypeScript Frontend (React/Vite or Next.js + Tailwind)
 │   ├── src/
 │   │   ├── features/
-│   │   │   ├── downloader/   # Cobalt-style URL box, Auto/Audio/Mute, picker, live queue
+│   │   │   ├── downloader/   # URL box, Auto/Audio/Mute, picker, live queue
 │   │   │   ├── player/       # Custom player, VSC corner pill, zoom/pan, bottom bar
 │   │   │   ├── remux/        # Drag-and-drop lossless container fixer
 │   │   │   ├── library/      # Saved media grid/list, search, filters, metadata
-│   │   │   └── settings/     # Cobalt-style tabbed settings + DB/Vector connection UI
+│   │   │   └── settings/     # Tabbed settings + DB/Vector connection UI
 │   │   └── lib/              # Typed API client + SSE subscriber
 └── api/                  # Node.js + TypeScript Media Worker & HTTP Server
     ├── src/
@@ -43,7 +43,7 @@ Web UI (POST /api/download { url, settings })
   └─> API validates with shared Zod schema & enqueues DownloadJob
   └─> Returns { jobId } immediately (202 Accepted)
   └─> Web UI subscribes to GET /api/jobs/:jobId/events (SSE)
-  └─> Worker spawns yt-dlp (with curl_cffi impersonation & Cobalt-mapped quality/codec/audio flags)
+  └─> Worker spawns yt-dlp (with curl_cffi impersonation & quality/codec/audio flags)
   └─> On completion: runs ffprobe
         ├─ If fragmented (iso5/iso6/dash or nb_frames=N/A) -> ffmpeg -c copy -movflags +faststart
         └─ Otherwise keeps file untouched

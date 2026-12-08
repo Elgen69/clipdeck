@@ -76,9 +76,9 @@ const post = (body, headers = {}) =>
 try {
   if (!check("api boots", await waitReady(), apiLog.split("\n")[0])) stop(1);
 
-  // ---- cobalt contract ----
+  // ---- core API contract ----
   const info = await (await fetch(`${BASE}/`)).json();
-  check("GET / instance info shape", typeof info.cobalt?.version === "string" && Array.isArray(info.cobalt?.services) && typeof info.cobalt?.startTime === "string" && typeof info.git?.commit === "string");
+  check("GET / instance info shape", typeof info.clipdeck?.version === "string" && Array.isArray(info.clipdeck?.services) && typeof info.clipdeck?.startTime === "string" && typeof info.git?.commit === "string");
 
   let r = await (await post({})).json();
   check("POST / without url → error.api.link.invalid", r.status === "error" && r.error.code === "error.api.link.invalid", r.error?.code);

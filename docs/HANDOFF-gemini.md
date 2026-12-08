@@ -17,7 +17,7 @@ Run: `pnpm install` once at the repo root, then `pnpm dev` (API :9000 + web :517
 | `apps/web/src/features/library/LibraryPage.tsx` (+ files in `features/library/`) | Library of downloaded media |
 | `apps/web/src/features/remux/RemuxPage.tsx` (+ files in `features/remux/`) | Drag-and-drop lossless remux tool |
 | `apps/web/src/features/info/AboutPage.tsx`, `DonatePage.tsx`, `UpdatesPage.tsx`, `content.ts` (+ `info.css`) | About / donate / updates pages |
-| `docs/api.md` | API reference for our cobalt-compatible API (see contract below) |
+| `docs/api.md` | API reference for the ClipDeck HTTP API (see contract below) |
 | `Launch App.bat` (repo root, new file) | Double-click launcher for the new app |
 
 Each page currently has a stub with the right default export and props. Keep the default export name and props.
@@ -51,8 +51,7 @@ Put feature-specific CSS in a file next to the feature and import it from the co
 lowercase UI text, rounded 11px cards. Must work in both `data-theme="dark"` and `"light"`.
 
 ### Branding rules (important)
-The app's *layout and feature set* follow cobalt.tools, but **do not copy cobalt's name, logo (`>>`), cat mascot artwork,
-or its wording**. Write all copy yourself. No mascot images: use text or simple self-drawn SVG icons.
+Use ClipDeck's own original brand identity, icons, and copy everywhere. Keep visuals minimal with text or clean self-drawn SVG icons.
 
 ---
 
@@ -85,19 +84,19 @@ Port **every** behaviour of root `player.html` (read it fully; `docs/player-spec
 
 ### 4. Info pages (`features/info/`)
 - `content.ts` exports `DONATE_LINKS` (array of `{ label, url, note }`, leave **placeholders** clearly marked TODO, since the owner hasn't given real links),
-  and `CHANGELOG` (array of `{ version, date, title, notes: string[] }`); first entry `0.1.0`, `2026-12-08`, "first release": the cobalt-compatible API, the processing queue, the library, the player port, the remux tool
+  and `CHANGELOG` (array of `{ version, date, title, notes: string[] }`); first entry `0.1.0`, `2026-12-08`, "first release": the local media API, the processing queue, the library, the player port, the remux tool
 - **About:** what the app is; how it works (yt-dlp + ffmpeg run locally, files go to the `media/` folder, catalog in SQLite); a section with id `terms` = terms & ethics of use
   (only download content you have rights to; respect platform terms and copyright; the tool provides technical compatibility only); privacy (everything stays on this machine, no tracking);
-  credits/open source (yt-dlp, ffmpeg, React, Vite; "interface inspired by cobalt.tools", AGPL-3.0, no code copied). `#/about` must scroll to `#terms` when the hash is `#/about/terms`.
+  credits/open source (yt-dlp, ffmpeg, React, Vite). `#/about` must scroll to `#terms` when the hash is `#/about/terms`.
 - **Donate:** cards from `DONATE_LINKS` + a "share this app" button (copies `location.origin`)
 - **Updates:** render `CHANGELOG` newest first
 
 ### 5. `docs/api.md`
-Document our cobalt-compatible API (same structure as cobalt's docs/api.md, written in your own words):
+Document the ClipDeck HTTP API in clear, original prose:
 `GET /` (instance info), `POST /` (request body keys + defaults + response types tunnel/picker/error), `GET /tunnel`, `POST /session` (returns `error.api.auth.not_configured`),
-plus our extensions under `/api/*`: `GET /api/jobs`, `GET /api/jobs/events` (SSE, `JobEvent`), `POST /api/jobs/:id/cancel`, `DELETE /api/jobs/:id`, `POST /api/tunnels/:id/start`,
+plus our endpoints under `/api/*`: `GET /api/jobs`, `GET /api/jobs/events` (SSE, `JobEvent`), `POST /api/jobs/:id/cancel`, `DELETE /api/jobs/:id`, `POST /api/tunnels/:id/start`,
 `GET /api/media?q=`, `GET|PATCH|DELETE /api/media/:id`, `GET /api/media/:id/stream[?download=1]`, `POST /api/remux` (raw body + `x-filename` header; response headers `X-Probe-Before/After`).
-Source of truth for types: `packages/shared/src/cobalt.ts`, `jobs.ts`, `media.ts`. Extension request keys: `cookiesFromBrowser`, `remuxFragmented`.
+Source of truth for types: `packages/shared/src/download.ts`, `jobs.ts`, `media.ts`. Extra request keys: `cookiesFromBrowser`, `remuxFragmented`.
 
 ### 6. `Launch App.bat`
 `cd /d "%~dp0"`; if `node_modules` is missing, run `pnpm install`; start `pnpm dev` in a minimized window titled "Video Player & Downloader"; wait until `http://127.0.0.1:5173` answers (poll ≤ 30s); open it in the browser.
@@ -113,15 +112,15 @@ unfinished, under "Status from Gemini" below.
 - **Public-first architecture (`docs/public-deployment.md`):** App is intended for the **general public** as well as local/self-hosted use. Keep `APP_MODE=local | public` separation in mind (SSRF guard, rate limits, `cookiesFromBrowser` disabled in `public` mode, ephemeral cleanup, and browser-side processing for public scale).
 - **Upscaler / Polish (`docs/upscaler-and-polish.md`):** Gemini shipped Tier 1 live browser WebGL2 CAS + deblock polish (`PlayerPage.tsx` / `webglPolish.ts`, \$0 server cost for all public users). Tier 2 is on-device WebCodecs + WebGL2 export (\$0 server cost); Tier 3 is optional self-hosted/Pro `POST /api/media/:id/enhance` gated behind `ENABLE_SERVER_ENHANCE=true`.
 - **Deterministic Suggestions Rail (`docs/suggestions-engine.md`):** Gemini shipped the floating rectangular hover-expand side cards (`SuggestionRail.tsx` + `suggestionsEngine.ts`) in `PlayerPage` working live for Dailymotion (via public CORS API) + local library similarity. Optional next step for `apps/api` + `SavePage`: add `GET /api/suggestions` (cached 15 min) for YouTube/SoundCloud/Vimeo + Save-screen floating cards + a `showSuggestions` toggle in Settings.
-- **Cobalt 11.x parity audit:** Full gap list vs `imputnet/cobalt` is in `docs/cobalt-parity-roadmap.md`.
+- **Downloader roadmap:** Full prioritized roadmap is in `docs/downloader-roadmap.md`.
 
 ## Status from Gemini
 Completed all items in this handoff package (touched only owned files):
 - **`apps/web/src/features/player/`** (`PlayerPage.tsx`, `player.css`): Full React port of `player.html` — draggable VSC speed badge (`A`/`D` ±0.1x within `0.5–2.0x`, `S`/`R` reset, `V` hide, click number to reset, hover reveals `-`/`+` & `5s/10s/15s/30s`, saved in `localStorage`), bottom control bar (hover-tooltip drag scrubber, play/pause, dynamic `◀`/`▶` skip buttons, audio cluster `▼`/mute-`%`/slider/`▲`, zoom cluster `-`/`%` reset/`+`, PiP, fullscreen, 2.2s idle auto-hide), drag-to-pan (`4px` threshold, click toggles play/pause), wheel zoom (`30–300%`), dblclick fullscreen, full keyboard map (ignored in text inputs), library resume (`updateMedia` every ~5s, on pause, and on unmount), empty-state picker with recent library items + local file/drag-drop, and header bar (back to library, title/meta, open file, save to device).
 - **`apps/web/src/features/library/`** (`LibraryPage.tsx`, `library.css`): Debounced search (`listMedia`), cards with platform/remuxed badges, duration, resolution, size, date, resume progress bar, play/save/delete (with confirmation), empty state linking to `#/`, and auto-refresh on window focus.
 - **`apps/web/src/features/remux/`** (`RemuxPage.tsx`, `remux.css`): Marked `beta`, drag-and-drop + file picker for all supported extensions, indeterminate progress state, before/after `ProbeSummary` comparison (`brand`, `fragmented`, `duration`, `size`, `codecs`), auto `saveToDevice` + `"save again"` / `"remux another"`, and error code reporting via `errorMessage`.
-- **`apps/web/src/features/info/`** (`content.ts`, `AboutPage.tsx`, `DonatePage.tsx`, `UpdatesPage.tsx`, `info.css`): Original copy (no cobalt branding/artwork), `DONATE_LINKS` placeholders marked `TODO` + `"share this app"` clipboard button, `CHANGELOG` starting at `0.1.0` (`2026-12-08`), and `#/about/terms` smooth-scroll to `#terms`.
-- **`docs/api.md`**: Complete reference for cobalt-compatible endpoints (`GET /`, `POST /`, `GET /tunnel`, `POST /session`) and `/api/*` extensions (`/api/health`, `/api/jobs*`, `/api/tunnels/:id/start`, `/api/media*`, `/api/remux`) plus error codes.
+- **`apps/web/src/features/info/`** (`content.ts`, `AboutPage.tsx`, `DonatePage.tsx`, `UpdatesPage.tsx`, `info.css`): Original ClipDeck copy, `DONATE_LINKS` placeholders marked `TODO` + `"share this app"` clipboard button, `CHANGELOG` starting at `0.1.0` (`2026-12-08`), and `#/about/terms` smooth-scroll to `#terms`.
+- **`docs/api.md`**: Complete reference for core endpoints (`GET /`, `POST /`, `GET /tunnel`, `POST /session`) and `/api/*` endpoints (`/api/health`, `/api/jobs*`, `/api/tunnels/:id/start`, `/api/media*`, `/api/remux`) plus error codes.
 - **`Launch App.bat`**: Auto-runs `pnpm install` if `node_modules` is missing, launches `pnpm dev` in a minimized `"Video Player & Downloader"` window if `:5173` isn't up, polls up to 30s, and opens `http://127.0.0.1:5173`.
 - **Verification:** `pnpm -r typecheck` passed (3/3 packages), `pnpm -r build` succeeded (`apps/web` Vite bundle built cleanly), and live API smoke test confirmed `GET /api/health`, `GET /`, and `GET /api/media` on `:9000`.
 - **Unfinished / notes:** `DONATE_LINKS` in `apps/web/src/features/info/content.ts` are intentional `TODO` placeholders until real donation URLs are provided.
@@ -139,7 +138,7 @@ We were both editing `apps/api` at once. Please don't edit these; write requests
   - `apps/api/src/guard.ts` (client id/IP, `rateLimit(req,res,bucket?)`, SSRF `isPublicUrl`, `diskIsLow`)
   - `apps/api/src/retention.ts`
   - the `APP_MODE`/abuse block in `config.ts`
-  - the public checks in `routes/cobalt.ts`
+  - the public checks in `routes/download.ts`
   - the job scoping at the top of `routes/app.ts`
   - `apps/web/src/lib/instance.ts`
   - `apps/web/src/features/upscale/*` (new: in-browser WebGPU upscaler)

@@ -1,9 +1,9 @@
 # Architectural Decisions
 
 ## ADR-001: Wrap `yt-dlp` + `curl_cffi` + `ffmpeg` instead of rewriting site extractors
-- **Context:** `cobalt.tools` uses custom Node extractors (`youtubei.js`, etc.) and avoids `yt-dlp`. While fast for ~15–20 major platforms, it fails on long-tail sites (e.g., Dailymotion streams requiring TLS/browser impersonation) and requires constant manual extractor maintenance.
-- **Decision:** Keep Cobalt's clean UI/UX and option set, but execute extraction via `yt-dlp` (with `curl_cffi` impersonation) and post-processing via `ffmpeg` / `ffprobe` inside `apps/api`.
-- **Consequence:** Instant support for 1,000+ social media and video platforms while presenting a simple, unified Cobalt-like experience.
+- **Context:** Hand-rolled Node extractors (`youtubei.js`, etc.) only cover ~15–20 major platforms, struggle on long-tail sites (e.g., Dailymotion streams requiring TLS/browser impersonation), and require constant manual maintenance.
+- **Decision:** Pair ClipDeck's clean UI/UX and option set with `yt-dlp` (with `curl_cffi` impersonation) and post-processing via `ffmpeg` / `ffprobe` inside `apps/api`.
+- **Consequence:** Instant support for 1,000+ social media and video platforms through a single, focused interface.
 
 ## ADR-002: Keep a dedicated TypeScript media worker (`apps/api`) separate from `apps/web`
 - **Context:** Next.js serverless/edge API routes are ill-suited for multi-minute `yt-dlp`/`ffmpeg` child processes, SSE progress streams, and multi-hundred-MB `HTTP 206` video streaming.

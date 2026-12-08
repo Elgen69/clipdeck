@@ -1,6 +1,6 @@
 import type {
-  CobaltRequest,
-  CobaltResponse,
+  DownloadRequest,
+  DownloadResponse,
   EnhanceCapabilities,
   EnhanceRequest,
   InstanceInfo,
@@ -13,7 +13,7 @@ import type {
   VoiceMatchRequest,
   VoiceMatchResponse, VoiceStandIn } from "@vpd/shared";
 
-/** Base URL of apps/api (cobalt-compatible). Override with VITE_API_URL. */
+/** Base URL of apps/api. Override with VITE_API_URL. */
 export const API_BASE: string =
   (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/+$/, "") || `http://${location.hostname}:9000`;
 
@@ -41,21 +41,21 @@ async function json<T>(res: Response): Promise<T> {
   return (await res.json()) as T;
 }
 
-// ---------- cobalt API ----------
+// ---------- Core media API ----------
 
 export async function getInstanceInfo(): Promise<InstanceInfo> {
   return json(await fetch(`${API_BASE}/`, { headers: { Accept: "application/json" } }));
 }
 
 /** `POST /` — never throws; network failures become error.api.unreachable. */
-export async function requestMedia(body: CobaltRequest): Promise<CobaltResponse> {
+export async function requestMedia(body: DownloadRequest): Promise<DownloadResponse> {
   try {
     const res = await fetch(`${API_BASE}/`, {
       method: "POST",
       headers: { Accept: "application/json", "Content-Type": "application/json", ...CLIENT },
       body: JSON.stringify(body),
     });
-    return (await res.json()) as CobaltResponse;
+    return (await res.json()) as DownloadResponse;
   } catch {
     return { status: "error", error: { code: "error.api.unreachable" } };
   }

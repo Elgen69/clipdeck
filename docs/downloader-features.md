@@ -1,6 +1,6 @@
-# Cobalt Tools Parity Specification
+# Downloader Features & Settings Specification
 
-All user-facing features and settings modeled after `cobalt.tools`, mapped to our `yt-dlp` + `ffmpeg` backend.
+User-facing downloader features and settings backed by our `yt-dlp` + `ffmpeg` pipeline.
 
 ---
 
@@ -16,7 +16,7 @@ All user-facing features and settings modeled after `cobalt.tools`, mapped to ou
 
 ---
 
-## 2. Settings Tabs (Cobalt Parity)
+## 2. Settings Tabs
 
 ### Video
 - **Quality Ceiling:** `max (8k+)`, `2160p (4k)`, `1440p`, `1080p`, `720p`, `480p`, `360p`, `240p`, `144p` (falls back to highest available at or below ceiling).
@@ -48,7 +48,7 @@ All user-facing features and settings modeled after `cobalt.tools`, mapped to ou
 ---
 
 ## 3. Standalone Tools
-- **Remux Tool (`Remux` / `meowbalt` equivalent):**
+- **Remux Tool (`Remux`):**
   - Drag and drop any `.mp4`, `.m4v`, `.mov`, `.webm`, `.mkv`, `.mp3`, `.m4a`, `.ogg`, `.opus`, `.wav`.
   - Losslessly re-muxes container headers (`-c copy -movflags +faststart` for MP4/MOV) to fix broken duration, unseekable streams, or timestamp drift.
   - Shows before/after `ffprobe` stats (`major_brand`, `nb_frames`, `duration`, `size`).

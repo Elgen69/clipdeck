@@ -1,6 +1,6 @@
 # ClipDeck
 
-Universal media downloader (inspired by `cobalt.tools`, powered by `yt-dlp` + `ffmpeg` + `curl_cffi` so it works across **any** social media or video site) paired with a custom keyboard-first **Video Player**, GPU/AI **Upscaler**, **ElevenLabs Voice Detective**, and a **pluggable Storage + Vector/RAG-ready Database layer**.
+Universal media downloader powered by `yt-dlp` + `ffmpeg` + `curl_cffi` so it works across **any** social media or video site, paired with a custom keyboard-first **Video Player**, GPU/AI **Upscaler**, **ElevenLabs Voice Detective**, and a **pluggable Storage + Vector/RAG-ready Database layer**.
 
 ---
 
@@ -12,12 +12,12 @@ Video Player And Downloader/
 │   ├── web/                 <- Frontend app (TypeScript: React/Next.js + Tailwind)
 │   └── api/                 <- Backend media worker (Node.js + TypeScript: yt-dlp, ffmpeg, SSE, HTTP Range)
 ├── packages/
-│   └── shared/              <- Shared TypeScript contracts (Cobalt settings, jobs, player prefs, DB & Vector adapters)
-├── docs/                    <- Read first: architecture, Cobalt tool parity, player spec, DB & Vector/RAG design
+│   └── shared/              <- Shared TypeScript contracts (download settings, jobs, player prefs, DB & Vector adapters)
+├── docs/                    <- Read first: architecture, downloader features, player spec, DB & Vector/RAG design
 │   ├── README.md
 │   ├── architecture.md
 │   ├── decisions.md
-│   ├── cobalt-features.md
+│   ├── downloader-features.md
 │   ├── player-spec.md
 │   └── storage-and-vectordb.md
 ├── AGENTS.md                <- Rules for anyone (human or AI) working in this repo
@@ -54,14 +54,14 @@ pnpm dev            # api → http://127.0.0.1:9000   web → http://127.0.0.1:5
 | `pnpm smoke:online [url]` | same, plus a real download through `POST /` → `GET /tunnel` |
 | `pnpm verify` | typecheck + smoke + production web build. **Run before calling any change done.** |
 
-The API speaks cobalt's JSON contract (`POST /`, `GET /`, `GET /tunnel`, `POST /session`), so cobalt clients work against it. See [`docs/api.md`](docs/api.md).
+The API exposes a clean JSON media contract (`POST /`, `GET /`, `GET /tunnel`, `POST /session`) plus `/api/*` endpoints for the queue, library, upscaler, and voice matching. See [`docs/api.md`](docs/api.md).
 
 ---
 
 ## Core Pillars
 
-1. **Download From Anywhere (Cobalt UX + Universal Extraction):**
-   - Clean Cobalt-style URL input with `Auto` / `Audio` / `Mute` modes, multi-item picker (carousels/playlists), video quality & codec ceilings (`8K+` down to `240p`; `H.264`, `AV1`, `VP9`), audio format/bitrate conversion (`Best`, `MP3`, `OGG`, `WAV`, `Opus`; `320`–`8 kb/s`), and filename styles.
+1. **Download From Anywhere (Clean UX + Universal Extraction):**
+   - Focused URL input with `Auto` / `Audio` / `Mute` modes, multi-item picker (carousels/playlists), video quality & codec ceilings (`8K+` down to `240p`; `H.264`, `AV1`, `VP9`), audio format/bitrate conversion (`Best`, `MP3`, `OGG`, `WAV`, `Opus`; `320`–`8 kb/s`), and filename styles.
    - Backed by `yt-dlp` + `curl_cffi` impersonation + `ffmpeg` so YouTube, TikTok, Instagram, X/Twitter, Dailymotion, SoundCloud, Vimeo, Reddit, and 1,000+ sites work reliably.
 2. **Lossless Remuxer (`Remux` tool):**
    - Drag-and-drop container fixer (`ffmpeg -c copy -movflags +faststart`) + automatic post-download check (`ffprobe`) for fragmented MP4s (`iso5`/`iso6` or missing `nb_frames`) so scrubbing and skipping always work.
@@ -78,7 +78,7 @@ The API speaks cobalt's JSON contract (`POST /`, `GET /`, `GET /tunnel`, `POST /
 
 - [`docs/README.md`](docs/README.md) — index of all architecture, product, and database docs
 - [`docs/architecture.md`](docs/architecture.md) — monorepo structure, data flows, and API boundaries
-- [`docs/cobalt-features.md`](docs/cobalt-features.md) — full `cobalt.tools` feature parity checklist
+- [`docs/downloader-features.md`](docs/downloader-features.md) — downloader feature and settings specification
 - [`docs/player-spec.md`](docs/player-spec.md) — custom player controls, shortcuts, and UX behavior
 - [`docs/storage-and-vectordb.md`](docs/storage-and-vectordb.md) — pluggable DB, object storage, and vector/RAG adapter design
 - [`AGENTS.md`](AGENTS.md) / [`CLAUDE.md`](CLAUDE.md) — engineering and repo rules

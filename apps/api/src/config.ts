@@ -37,9 +37,9 @@ export const config = {
   ffmpeg: env.FFMPEG_BIN || "ffmpeg",
   ffprobe: env.FFPROBE_BIN || "ffprobe",
   maxConcurrent: Math.max(1, int(env.MAX_CONCURRENT_DOWNLOADS, 2)),
-  /** seconds; 0 = no limit (cobalt's DURATION_LIMIT) */
+  /** seconds; 0 = no limit */
   durationLimit: int(env.DURATION_LIMIT, isPublic ? 10_800 : 0),
-  /** seconds a tunnel link stays valid (cobalt's TUNNEL_LIFESPAN) */
+  /** seconds a tunnel link stays valid */
   tunnelLifespan: int(env.TUNNEL_LIFESPAN, 3600),
   /** optional `Authorization: Api-Key <key>` requirement for POST / */
   apiKey: env.API_KEY || "",
@@ -54,7 +54,7 @@ export const config = {
   // ---- abuse limits (on by default in public mode) ----
   /** read the client IP from CF-Connecting-IP / X-Forwarded-For (only behind a proxy you control) */
   trustProxy: bool(env.TRUST_PROXY, false),
-  /** requests per window per IP on POST / and other costly endpoints; 0 = off (cobalt's RATELIMIT_*) */
+  /** requests per window per IP on POST / and other costly endpoints; 0 = off */
   rateLimitWindow: Math.max(1, int(env.RATELIMIT_WINDOW, 60)),
   rateLimitMax: int(env.RATELIMIT_MAX, isPublic ? 20 : 0),
   /** queued + running downloads per IP; 0 = unlimited */

@@ -21,7 +21,7 @@ const CLIENT_ID = /^[A-Za-z0-9_-]{16,64}$/;
 
 /**
  * Who owns a job: the web app's random per-browser id (`X-VPD-Client` header, or `?client=` for EventSource),
- * falling back to the IP for plain cobalt clients. Only used to scope what each visitor can *see*; limits use the IP.
+ * falling back to the IP for direct API clients. Only used to scope what each visitor can *see*; limits use the IP.
  */
 export function clientOwner(req: IncomingMessage, url?: URL): string {
   const id = req.headers["x-vpd-client"] ?? url?.searchParams.get("client") ?? "";
@@ -37,7 +37,7 @@ setInterval(() => {
 }, 60_000).unref();
 
 /**
- * Fixed-window limiter with IETF draft RateLimit headers (what cobalt sends). Returns false, having already
+ * Fixed-window limiter with IETF draft RateLimit headers. Returns false, having already
  * answered 429 `error.api.rate_exceeded`, when the caller is over the limit. `bucket` separates endpoints.
  */
 export function rateLimit(req: IncomingMessage, res: ServerResponse, bucket = "default", max = config.rateLimitMax): boolean {

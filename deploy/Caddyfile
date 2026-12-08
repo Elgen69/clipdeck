@@ -1,4 +1,4 @@
-# WEB_DOMAIN serves the app, API_DOMAIN the cobalt-compatible API. Caddy gets TLS certificates automatically.
+# WEB_DOMAIN serves the app, API_DOMAIN the ClipDeck API. Caddy gets TLS certificates automatically.
 {$WEB_DOMAIN} {
 	root * /srv
 	encode zstd gzip

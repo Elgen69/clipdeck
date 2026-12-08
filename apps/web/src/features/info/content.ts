@@ -39,7 +39,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-08",
     title: "first release",
     notes: [
-      "cobalt-compatible local api powered by yt-dlp, curl_cffi, and ffmpeg",
+      "local media api powered by yt-dlp, curl_cffi, and ffmpeg",
       "live server-sent events processing queue with cancel, retry, and multi-item picker support",
       "searchable local media library backed by sqlite with range streaming and saved resume positions",
       "full react port of the custom player: draggable speed badge (0.5x–2.0x), configurable skip steps, audio cluster, zoom & drag-to-pan, and pip",

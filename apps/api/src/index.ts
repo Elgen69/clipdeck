@@ -2,7 +2,7 @@ import http from "node:http";
 import { config } from "./config.js";
 import { sendStatus, setCors } from "./http.js";
 import { handleApp } from "./routes/app.js";
-import { instanceInfo, requestMedia, session, tunnel } from "./routes/cobalt.js";
+import { instanceInfo, requestMedia, session, tunnel } from "./routes/download.js";
 import { startRetention } from "./retention.js";
 
 const server = http.createServer(async (req, res) => {
@@ -11,7 +11,7 @@ const server = http.createServer(async (req, res) => {
 
   const url = new URL(req.url ?? "/", "http://localhost");
   try {
-    // cobalt-compatible surface
+    // core media & tunnel routes
     if (url.pathname === "/") {
       if (req.method === "GET" || req.method === "HEAD") return instanceInfo(req, res);
       if (req.method === "POST") return await requestMedia(req, res);

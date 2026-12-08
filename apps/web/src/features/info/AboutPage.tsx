@@ -78,9 +78,6 @@ export default function AboutPage() {
           <li>
             <strong>react &amp; vite</strong> — frontend ui and fast local build tooling
           </li>
-          <li>
-            interface inspired by <strong>cobalt.tools</strong> (AGPL-3.0); built independently from scratch with no code or artwork copied.
-          </li>
         </ul>
       </section>
     </div>

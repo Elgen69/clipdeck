@@ -20,7 +20,7 @@ Every ticket includes concrete **User Acceptance Criteria (UAC)** and a **determ
 ## P0 — Critical Security & DoS
 
 ### `VPD-001` — SSRF Vulnerability on `POST /` URL Validation
-- **Where:** `packages/shared/src/cobalt.ts` (`parseCobaltRequest`), `apps/api/src/routes/cobalt.ts` (`requestMedia`)
+- **Where:** `packages/shared/src/download.ts` (`parseDownloadRequest`), `apps/api/src/routes/download.ts` (`requestMedia`)
 - **Bug:** Only checks `url.protocol === "http:" || "https:"`. On a public server, attackers can pass `http://169.254.169.254/latest/meta-data/`, `http://127.0.0.1:9000/...`, `http://[::1]/...`, or RFC1918 LAN IPs (`10.x`, `172.16-31.x`, `192.168.x`) straight into `yt-dlp`.
 - **Fix:** Add DNS resolution (`dns.lookup(..., { all: true })`) + private/loopback/link-local IP blocklist before calling `probe()` (configurable via `ALLOW_PRIVATE_URLS=false` default in public mode).
 - **UAC:**
@@ -38,7 +38,7 @@ Every ticket includes concrete **User Acceptance Criteria (UAC)** and a **determ
   - **Smoke check:** Boot smoke API with small test cap or test `Content-Length` rejection in `scripts/smoke.mjs`.
 
 ### `VPD-003` — `API_KEY` Auth Bypass on All `/api/*` Endpoints + Timing Attack
-- **Where:** `apps/api/src/routes/cobalt.ts` (lines 36–40), `apps/api/src/routes/app.ts` (entire handler)
+- **Where:** `apps/api/src/routes/download.ts` (lines 36–40), `apps/api/src/routes/app.ts` (entire handler)
 - **Bug:** When `API_KEY` is configured, it is ONLY checked on `POST /` using plain `!==` (vulnerable to timing side-channel). Every `/api/*` route (`DELETE /api/media/:id`, `POST /api/media/:id/enhance`, `POST /api/remux`, `GET /api/media`, `POST /api/jobs/:id/cancel`) has **zero auth check**, allowing any unauthenticated caller to delete files or trigger GPU jobs.
 - **Fix:** Centralize constant-time (`crypto.timingSafeEqual`) auth middleware in `apps/api/src/index.ts` covering `POST /` and all `/api/*` routes (exempting `/api/health` and signed `/tunnel` + signed stream tokens), and add API key header support in `apps/web/src/lib/api.ts` + Settings.
 - **UAC:**
@@ -47,7 +47,7 @@ Every ticket includes concrete **User Acceptance Criteria (UAC)** and a **determ
   - When `API_KEY` is unset (local default), all routes remain open.
 
 ### `VPD-004` — Unbounded `POST /` Probe Flood & Duplicate Download Spam
-- **Where:** `apps/api/src/routes/cobalt.ts` (`requestMedia`, lines 57 & 88), `apps/api/src/queue/jobs.ts`
+- **Where:** `apps/api/src/routes/download.ts` (`requestMedia`, lines 57 & 88), `apps/api/src/queue/jobs.ts`
 - **Bug:** Unlike downloads (`maxConcurrent: 2`) and upscaling (now rate-limited & capped at 3), `POST /` has **zero rate limit, zero probe concurrency cap, and zero duplicate-URL dedupe**. Flooding 200 requests spawns 200 concurrent `yt-dlp -J` processes and queues 200 duplicate downloads.
 - **Fix:**
   1. Add a per-IP sliding-window rate limiter on `POST /` (configurable via `POST_RATE_LIMIT`, e.g. `20/min`).
@@ -59,7 +59,7 @@ Every ticket includes concrete **User Acceptance Criteria (UAC)** and a **determ
   - **Smoke check:** Verify duplicate-URL dedupe and rate limit in `scripts/smoke.mjs`.
 
 ### `VPD-005` — Server Host Browser Cookie Leak (`cookiesFromBrowser`) in Public Mode
-- **Where:** `apps/api/src/config.ts`, `apps/api/src/routes/cobalt.ts`, `apps/api/src/media/ytdlp.ts`
+- **Where:** `apps/api/src/config.ts`, `apps/api/src/routes/download.ts`, `apps/api/src/media/ytdlp.ts`
 - **Bug:** Any remote caller can send `"cookiesFromBrowser": "chrome"` in `POST /`, causing `yt-dlp` to read the **host machine's** browser cookies.
 - **Fix:** Introduce `APP_MODE=local | public` (and `ALLOW_BROWSER_COOKIES=true|false`, automatically `false` when `APP_MODE=public`). Force `cookiesFromBrowser = "none"` or reject with `403` when disabled.
 - **UAC:**
@@ -148,7 +148,7 @@ Every ticket includes concrete **User Acceptance Criteria (UAC)** and a **determ
 - **Bug:**
   1. `LangInput` copies `s[name]` into local `useState(s[name] ?? "")` once and never syncs when `resetSettings()` runs, leaving old text in the input box.
   2. `localStorage.setItem` / `removeItem` in `settings.ts` lack `try/catch` and can throw in strict privacy/incognito modes.
-- **Fix:** Sync `draft` via `useEffect(() => setDraft(s[name] ?? ""), [s[name]])` (or upgrade to the Cobalt 11.x 60+ language dropdown from `docs/cobalt-parity-roadmap.md`), and guard all `localStorage` calls in `settings.ts`.
+- **Fix:** Sync `draft` via `useEffect(() => setDraft(s[name] ?? ""), [s[name]])` (or upgrade to the 60+ language dropdown from `docs/downloader-roadmap.md`), and guard all `localStorage` calls in `settings.ts`.
 - **UAC:**
   - Typing `en` in subtitles, switching tabs or clicking **reset all settings** immediately clears the input back to placeholder `"none"`.
 
@@ -164,7 +164,7 @@ Every ticket includes concrete **User Acceptance Criteria (UAC)** and a **determ
 - **Bug:**
   1. `<input type="url">` rejects pasted links missing `https://` (e.g. `youtu.be/abc` or `dailymotion.com/video/xc0jn9u`).
   2. Clicking **"save all"** on a 100-item playlist fires 100 simultaneous `fetch` calls via `forEach`.
-  3. Playlist entries in `routes/cobalt.ts` line 71 pass raw `entry.title` as `filename` without sanitization or extension.
+  3. Playlist entries in `routes/download.ts` line 71 pass raw `entry.title` as `filename` without sanitization or extension.
 - **Fix:** Change input to `type="text"` and auto-prepend `https://` if scheme is missing before calling `requestMedia`; queue **"save all"** sequentially (or in batches of 3); sanitize playlist entry filenames cleanly.
 - **UAC:**
   - Pasting `dailymotion.com/video/xc0jn9u` (no `https://`) submits cleanly and starts downloading.
@@ -182,7 +182,7 @@ Every ticket includes concrete **User Acceptance Criteria (UAC)** and a **determ
   - A failed `deleteMedia` surfaces the error banner in `LibraryPage` instead of falsely removing the card.
 
 ### `VPD-018` — Missing `extractorId` & `uploader` in Catalog + Unescaped SQLite `LIKE`
-- **Where:** `apps/api/src/routes/cobalt.ts` (line 85), `apps/api/src/queue/jobs.ts` (line 289), `apps/api/src/storage/adapters.ts` (lines 145–153)
+- **Where:** `apps/api/src/routes/download.ts` (line 85), `apps/api/src/queue/jobs.ts` (line 289), `apps/api/src/storage/adapters.ts` (lines 145–153)
 - **Bug:**
   - `probe()` extracts `info.id`, and `yt-dlp` provides `info.uploader`, but neither is stored on `Tunnel` or passed to `registerFile()` — leaving `extractorId` and `uploader` `null` in SQLite (weakening Library search and `SuggestionRail` same-channel matching!).
   - `listMedia()` builds `LIKE %query%` without escaping `%`/`_` and ignores `filter.tags`.
@@ -196,8 +196,8 @@ Every ticket includes concrete **User Acceptance Criteria (UAC)** and a **determ
 ## P3 — Public Scale & Operational Polish
 
 ### `VPD-019` — Host Header Poisoning in Generated `/tunnel` URLs
-- **Where:** `apps/api/src/routes/cobalt.ts` (`baseUrl`, line 19)
-- **Bug:** When `API_URL` is unset, `baseUrl(req)` reflects `req.headers.host` directly into `InstanceInfo.cobalt.url` and signed `/tunnel` URLs. Behind a reverse proxy or on the public internet, an attacker can spoof `Host: evil.com`.
+- **Where:** `apps/api/src/routes/download.ts` (`baseUrl`, line 19)
+- **Bug:** When `API_URL` is unset, `baseUrl(req)` reflects `req.headers.host` directly into `InstanceInfo.clipdeck.url` and signed `/tunnel` URLs. Behind a reverse proxy or on the public internet, an attacker can spoof `Host: evil.com`.
 - **Fix:** Validate `req.headers.host` against an allowlist (`^[a-zA-Z0-9.-]+(:\d+)?$`) and log a startup warning (or require `API_URL`) when `APP_MODE=public`.
 - **UAC:**
   - Sending `Host: evil.com/inject` falls back to `config.host:config.port` or configured `API_URL`.

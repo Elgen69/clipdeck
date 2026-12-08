@@ -1,11 +1,10 @@
 import { ENHANCE_ERRORS } from "./enhance.js";
 import { VOICE_ERRORS } from "./voice.js";
 /**
- * cobalt-compatible API contract.
+ * ClipDeck HTTP API contract.
  *
- * Field names, enum values and defaults mirror cobalt's public API spec
- * (imputnet/cobalt docs/api.md), so any cobalt client can talk to apps/api.
- * Our own additions are marked "extension" and are ignored by cobalt itself.
+ * Shared request/response shapes, enums, defaults, and strict validators used
+ * across apps/api and apps/web.
  */
 
 export const DOWNLOAD_MODES = ["auto", "audio", "mute"] as const;
@@ -30,7 +29,7 @@ export type YoutubeVideoContainer = (typeof YOUTUBE_VIDEO_CONTAINERS)[number];
 export type CookieBrowser = (typeof COOKIE_BROWSERS)[number];
 
 /** Body of `POST /`. Only `url` is required. */
-export interface CobaltRequest {
+export interface DownloadRequest {
   url: string;
   audioBitrate?: AudioBitrate;
   audioFormat?: AudioFormat;
@@ -57,11 +56,11 @@ export interface CobaltRequest {
   remuxFragmented?: boolean;
 }
 
-export type ResolvedRequest = Required<Omit<CobaltRequest, "subtitleLang" | "youtubeDubLang">> &
-  Pick<CobaltRequest, "subtitleLang" | "youtubeDubLang">;
+export type ResolvedRequest = Required<Omit<DownloadRequest, "subtitleLang" | "youtubeDubLang">> &
+  Pick<DownloadRequest, "subtitleLang" | "youtubeDubLang">;
 
-/** cobalt's documented defaults (plus ours for the extensions). */
-export const COBALT_DEFAULTS: Omit<ResolvedRequest, "url"> = {
+/** Default download options. */
+export const DOWNLOAD_DEFAULTS: Omit<ResolvedRequest, "url"> = {
   audioBitrate: "128",
   audioFormat: "mp3",
   downloadMode: "auto",
@@ -141,11 +140,11 @@ export interface ErrorResponse {
   };
 }
 
-export type CobaltResponse = TunnelResponse | LocalProcessingResponse | PickerResponse | ErrorResponse;
+export type DownloadResponse = TunnelResponse | LocalProcessingResponse | PickerResponse | ErrorResponse;
 
 /** `GET /` */
 export interface InstanceInfo {
-  cobalt: {
+  clipdeck: {
     version: string;
     url: string;
     /** unix ms, as a string */
@@ -154,7 +153,7 @@ export interface InstanceInfo {
     services: string[];
   };
   git: { commit: string; branch: string; remote: string };
-  /** extension: what this instance offers (cobalt clients ignore it) */
+  /** instance feature flags */
   vpd?: InstanceFeatures;
 }
 
@@ -239,7 +238,7 @@ export function errorMessage(code: string): string {
 
 type ParseResult = { ok: true; value: ResolvedRequest } | { ok: false; code: ErrorCode };
 
-const ENUMS: Partial<Record<keyof CobaltRequest, readonly string[]>> = {
+const ENUMS: Partial<Record<keyof DownloadRequest, readonly string[]>> = {
   audioBitrate: AUDIO_BITRATES,
   audioFormat: AUDIO_FORMATS,
   downloadMode: DOWNLOAD_MODES,
@@ -250,7 +249,7 @@ const ENUMS: Partial<Record<keyof CobaltRequest, readonly string[]>> = {
   youtubeVideoContainer: YOUTUBE_VIDEO_CONTAINERS,
   cookiesFromBrowser: COOKIE_BROWSERS,
 };
-const BOOLS: (keyof CobaltRequest)[] = [
+const BOOLS: (keyof DownloadRequest)[] = [
   "disableMetadata",
   "alwaysProxy",
   "convertGif",
@@ -261,8 +260,8 @@ const BOOLS: (keyof CobaltRequest)[] = [
   "remuxFragmented",
 ];
 
-/** Validates a `POST /` body the way cobalt does: unknown values are rejected. */
-export function parseCobaltRequest(body: unknown): ParseResult {
+/** Strictly validates a `POST /` request body: unknown enum values are rejected. */
+export function parseDownloadRequest(body: unknown): ParseResult {
   if (!body || typeof body !== "object") return { ok: false, code: "error.api.invalid_body" };
   const b = body as Record<string, unknown>;
   if (typeof b.url !== "string" || !b.url.trim()) return { ok: false, code: "error.api.link.invalid" };
@@ -275,7 +274,7 @@ export function parseCobaltRequest(body: unknown): ParseResult {
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") return { ok: false, code: "error.api.link.invalid" };
 
-  const out: Record<string, unknown> = { ...COBALT_DEFAULTS, url: url.toString() };
+  const out: Record<string, unknown> = { ...DOWNLOAD_DEFAULTS, url: url.toString() };
   for (const [key, allowed] of Object.entries(ENUMS)) {
     const v = b[key];
     if (v === undefined) continue;

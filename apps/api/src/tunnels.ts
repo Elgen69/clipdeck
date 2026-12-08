@@ -4,7 +4,7 @@ import { config } from "./config.js";
 
 /**
  * A tunnel is a signed, expiring handle for one piece of media. `GET /tunnel` streams it,
- * starting the download job on first use (cobalt semantics). Kept in memory only.
+ * starting the download job on first use. Kept in memory only.
  */
 export interface Tunnel {
   id: string;

@@ -1,12 +1,12 @@
 import { useSyncExternalStore } from "react";
-import { COBALT_DEFAULTS, type CobaltRequest, type ResolvedRequest } from "@vpd/shared";
+import { DOWNLOAD_DEFAULTS, type DownloadRequest, type ResolvedRequest } from "@vpd/shared";
 
 export type Theme = "auto" | "dark" | "light";
 
 export interface AppSettings extends Omit<ResolvedRequest, "url"> {
   theme: Theme;
   reduceMotion: boolean;
-  /** download the finished file to this device automatically (cobalt behaviour) */
+  /** download the finished file to this device automatically */
   autoSave: boolean;
   /** open the queue panel when a download starts */
   openQueueOnStart: boolean;
@@ -17,7 +17,7 @@ export interface AppSettings extends Omit<ResolvedRequest, "url"> {
 const KEY = "vpd_settings_v1";
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  ...COBALT_DEFAULTS,
+  ...DOWNLOAD_DEFAULTS,
   theme: "auto",
   reduceMotion: false,
   autoSave: true,
@@ -71,9 +71,9 @@ export function useSettings(): AppSettings {
   );
 }
 
-/** The cobalt `POST /` body for a url, from the current settings. */
-export function buildRequest(url: string, s: AppSettings = state): CobaltRequest {
-  const body: CobaltRequest = {
+/** Build the `POST /` request body for a url from the current settings. */
+export function buildRequest(url: string, s: AppSettings = state): DownloadRequest {
+  const body: DownloadRequest = {
     url,
     downloadMode: s.downloadMode,
     videoQuality: s.videoQuality,
