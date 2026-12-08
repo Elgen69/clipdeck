@@ -10,9 +10,7 @@ export type EnhanceTarget = (typeof ENHANCE_TARGETS)[number];
 export interface EnhanceRequest {
   engine?: EnhanceEngine;
   target?: EnhanceTarget;
-  /** light temporal denoise before scaling (fast engine only; the AI models clean artifacts themselves) */
   denoise?: boolean;
-  /** upscale even if the source is already at or above the target */
   force?: boolean;
 }
 
@@ -20,18 +18,14 @@ export interface EnhanceEngineInfo {
   id: EnhanceEngine;
   label: string;
   available: boolean;
-  /** why it's unavailable, or what it's good at */
   note: string;
-  /** rough frames/second at 640x360 input; scales with pixel count */
   fpsAt360p: number;
 }
 
 export interface EnhanceCapabilities {
   enabled: boolean;
   engines: EnhanceEngineInfo[];
-  /** ffmpeg encoder used for the output, e.g. h264_nvenc or libx264 */
   encoder: string;
-  /** libplacebo (Vulkan GPU scaling) works */
   gpuScaling: boolean;
 }
 
@@ -59,15 +53,11 @@ export const isLowRes = (width: number | null, height: number | null) =>
 export interface UpscalePlan {
   width: number;
   height: number;
-  /** short side of the output, used in labels ("1080p") */
   shortSide: number;
   factor: number;
 }
 
-/**
- * Output size for an upscale, keeping aspect ratio. "auto" picks 1080 for anything under 720 and
- * 1440 for 720–1079; null means the source already meets the target (nothing to do unless forced).
- */
+/** Output size for an upscale, keeping aspect ratio. */
 export function planUpscale(width: number, height: number, target: EnhanceTarget = "auto", force = false): UpscalePlan | null {
   const short = Math.min(width, height);
   if (!short) return null;

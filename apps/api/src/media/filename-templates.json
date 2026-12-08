@@ -1,0 +1,15 @@
+{
+  "_note": "yt-dlp output templates for cobalt's filename styles. Never put parentheses inside a %(...) field: they break yt-dlp's parser. `pnpm smoke` renders every template offline.",
+  "video": {
+    "classic": "%(extractor)s_%(id)s%(width&_{}|)s%(height&x{}|)s.%(ext)s",
+    "basic": "%(title).150B (%(height&{}p|source)s).%(ext)s",
+    "pretty": "%(title).150B (%(height&{}p, |)s%(extractor)s).%(ext)s",
+    "nerdy": "%(title).150B (%(height&{}p, |)s%(vcodec.:4|)s, %(extractor)s, %(id)s).%(ext)s"
+  },
+  "audio": {
+    "classic": "%(extractor)s_%(id)s_audio.%(ext)s",
+    "basic": "%(title).150B - %(uploader|unknown).60B.%(ext)s",
+    "pretty": "%(title).150B - %(uploader|unknown).60B (%(extractor)s).%(ext)s",
+    "nerdy": "%(title).150B - %(uploader|unknown).60B (%(extractor)s, %(id)s).%(ext)s"
+  }
+}

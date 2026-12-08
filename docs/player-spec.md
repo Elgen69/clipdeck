@@ -10,8 +10,8 @@ Designed to fix standard player limitations (rigid `+30s` skips, no fine speed c
 - **Hover / Focus:** Reveals `-`, `+`, and skip-interval selector pills (`5s`, `10s`, `15s`, `30s`).
 - **Click speed number:** Resets speed to `1.0x`.
 - **Keyboard:**
-  - `A` — Decrease speed by `0.1x` (min `0.5x`)
-  - `D` — Increase speed by `0.1x` (max `2.0x`)
+  - `A` — Decrease speed (min `0.2x`; adaptive `0.1x` ≤3x, `0.5x` 3–8x, `1.0x` 8–16x; `Shift+A` ±1.0x)
+  - `D` — Increase speed (max `16.0x`; adaptive `0.1x` ≤3x, `0.5x` 3–8x, `1.0x` 8–16x; `Shift+D` ±1.0x)
   - `S` or `R` — Reset speed to `1.0x`
   - `V` — Toggle visibility of the speed pill
 

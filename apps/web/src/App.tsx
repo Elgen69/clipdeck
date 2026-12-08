@@ -12,14 +12,21 @@ import RemuxPage from "./features/remux/RemuxPage";
 import SettingsPage from "./features/settings/SettingsPage";
 import { useRoute } from "./lib/router";
 
-// loaded on demand: pulls in ONNX Runtime (WebGPU), which no other page needs
 const UpscalePage = lazy(() => import("./features/upscale/UpscalePage"));
+const FeedPage = lazy(() => import("./features/discover/FeedPage"));
 
 export default function App() {
   const route = useRoute();
 
   let page;
   switch (route.name) {
+    case "feed":
+      page = (
+        <Suspense fallback={null}>
+          <FeedPage key={route.param ?? "for-you"} mode={route.param} />
+        </Suspense>
+      );
+      break;
     case "remux":
       page = <RemuxPage />;
       break;

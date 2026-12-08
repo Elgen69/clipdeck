@@ -1,4 +1,3 @@
-/* Floating rectangular discovery cards along the right edge of the player stage */
 .suggest-rail {
   position: absolute;
   top: 14px;
@@ -14,7 +13,6 @@
   transition: opacity 200ms ease, transform 200ms ease;
 }
 
-/* Fade out subtly when controls auto-hide, unless user hovers the rail directly */
 .player-stage.ui-hidden .suggest-rail:not(:hover) {
   opacity: 0.16;
   transform: translateX(10px);
@@ -24,16 +22,99 @@
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 9px;
+  gap: 5px;
+  padding: 4px 8px;
   border-radius: 999px;
-  background: rgba(14, 14, 17, 0.72);
+  background: rgba(14, 14, 17, 0.78);
   border: 1px solid rgba(255, 255, 255, 0.14);
   backdrop-filter: blur(10px);
   font-size: 10.5px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.86);
+  color: rgba(255, 255, 255, 0.88);
   letter-spacing: 0.02em;
+}
+
+.suggest-rail-head .vsc-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.suggest-scopes {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(14, 14, 17, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(10px);
+}
+
+.suggest-scope-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.suggest-scope-btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.suggest-scope-btn.active {
+  background: var(--accent);
+  color: #fff;
+}
+
+.suggest-query-bar {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 248px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  background: rgba(14, 14, 17, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(12px);
+}
+
+.suggest-query-input {
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  font-size: 11px;
+  outline: none;
+}
+
+.suggest-query-input::placeholder {
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.suggest-empty {
+  pointer-events: auto;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(14, 14, 17, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.suggest-list.is-loading {
+  opacity: 0.6;
 }
 
 .suggest-list {
@@ -51,7 +132,6 @@
   display: none;
 }
 
-/* Compact floating rectangular card that expands sleekly on hover */
 .suggest-card {
   width: 196px;
   display: flex;
@@ -66,12 +146,24 @@
   text-align: left;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
   opacity: 0.82;
+  cursor: pointer;
   transition:
     width 180ms cubic-bezier(0.22, 1, 0.36, 1),
     transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
     background 150ms ease,
     border-color 150ms ease,
     opacity 150ms ease;
+}
+
+.suggest-card.is-playing {
+  border-color: var(--accent);
+  background: rgba(28, 16, 22, 0.88);
+  opacity: 1;
+}
+
+.suggest-card.is-resolving {
+  border-color: rgba(255, 255, 255, 0.45);
+  opacity: 0.95;
 }
 
 .suggest-card:hover,
@@ -103,6 +195,29 @@
   height: 100%;
   object-fit: cover;
   display: block;
+}
+
+.suggest-play-badge {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 8.5px;
+  opacity: 0.82;
+  transition: background 140ms ease, opacity 140ms ease, transform 140ms ease;
+}
+
+.suggest-card:hover .suggest-play-badge,
+.suggest-card.is-playing .suggest-play-badge {
+  background: var(--accent);
+  opacity: 1;
+  transform: scale(1.06);
 }
 
 .suggest-dur {
@@ -164,6 +279,27 @@
 .suggest-tag.lib {
   background: rgba(34, 197, 94, 0.22);
   color: #86efac;
+}
+
+.suggest-tag.chan {
+  background: rgba(99, 102, 241, 0.32);
+  color: #c7d2fe;
+}
+
+.suggest-plat {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 8.5px;
+  text-transform: lowercase;
+}
+
+.suggest-uploader {
+  max-width: 112px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .suggest-actions {

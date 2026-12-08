@@ -7,17 +7,18 @@ import type {
   Job,
   JobEvent,
   MediaItem,
+  SearchResponse,
+  SearchResult,
+  SearchSource,
   VoiceAuditionRequest,
   VoiceCapabilities,
   VoiceClipRequest,
   VoiceMatchRequest,
   VoiceMatchResponse, VoiceStandIn } from "@vpd/shared";
 
-/** Base URL of apps/api. Override with VITE_API_URL. */
 export const API_BASE: string =
   (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/+$/, "") || `http://${location.hostname}:9000`;
 
-/** Random per-browser id: on public instances the API only shows you your own jobs. Not a secret, not tracking. */
 export const CLIENT_ID: string = (() => {
   const key = "vpd_client_id";
   let id = "";
@@ -41,13 +42,10 @@ async function json<T>(res: Response): Promise<T> {
   return (await res.json()) as T;
 }
 
-// ---------- Core media API ----------
-
 export async function getInstanceInfo(): Promise<InstanceInfo> {
   return json(await fetch(`${API_BASE}/`, { headers: { Accept: "application/json" } }));
 }
 
-/** `POST /` — never throws; network failures become error.api.unreachable. */
 export async function requestMedia(body: DownloadRequest): Promise<DownloadResponse> {
   try {
     const res = await fetch(`${API_BASE}/`, {
@@ -61,8 +59,6 @@ export async function requestMedia(body: DownloadRequest): Promise<DownloadRespo
   }
 }
 
-// ---------- processing queue (extension) ----------
-
 export async function startTunnelJob(tunnelId: string): Promise<Job> {
   return json(await fetch(`${API_BASE}/api/tunnels/${encodeURIComponent(tunnelId)}/start`, { method: "POST", headers: CLIENT }));
 }
@@ -75,7 +71,6 @@ export async function removeJob(id: string): Promise<void> {
   await fetch(`${API_BASE}/api/jobs/${encodeURIComponent(id)}`, { method: "DELETE", headers: CLIENT });
 }
 
-/** Live queue via Server-Sent Events. Returns an unsubscribe function. */
 export function subscribeJobs(onEvent: (e: JobEvent) => void, onStatus?: (connected: boolean) => void): () => void {
   const es = new EventSource(`${API_BASE}/api/jobs/events?client=${CLIENT_ID}`);
   es.onopen = () => onStatus?.(true);
@@ -84,13 +79,10 @@ export function subscribeJobs(onEvent: (e: JobEvent) => void, onStatus?: (connec
     try {
       onEvent(JSON.parse(m.data) as JobEvent);
     } catch {
-      /* ignore malformed frame */
     }
   };
   return () => es.close();
 }
-
-// ---------- upscaler (extension) ----------
 
 export async function getEnhanceCapabilities(): Promise<EnhanceCapabilities | null> {
   try {
@@ -101,7 +93,6 @@ export async function getEnhanceCapabilities(): Promise<EnhanceCapabilities | nu
   }
 }
 
-/** Queues an upscale; resolves to the job, or an error code (error.enhance.* / error.api.unreachable). */
 export async function enhanceMedia(id: string, body: EnhanceRequest): Promise<{ job: Job } | { error: string }> {
   try {
     const res = await fetch(`${API_BASE}/api/media/${encodeURIComponent(id)}/enhance`, {
@@ -116,8 +107,6 @@ export async function enhanceMedia(id: string, body: EnhanceRequest): Promise<{ 
     return { error: "error.api.unreachable" };
   }
 }
-
-// ---------- library (extension) ----------
 
 export interface MediaListPage {
   items: MediaItem[];
@@ -153,13 +142,10 @@ export async function getMedia(id: string): Promise<MediaItem | null> {
   return res.ok ? ((await res.json()) as MediaItem) : null;
 }
 
-/** Range-capable stream URL, use directly as <video src>. */
 export const mediaStreamUrl = (id: string) => `${API_BASE}/api/media/${encodeURIComponent(id)}/stream`;
 
-/** Same file as an attachment download. */
 export const mediaDownloadUrl = (id: string) => `${API_BASE}/api/media/${encodeURIComponent(id)}/stream?download=1`;
 
-/** Cached 320px JPEG video frame thumbnail URL. */
 export const mediaThumbUrl = (id: string) => `${API_BASE}/api/media/${encodeURIComponent(id)}/thumb`;
 
 export interface ImportMediaOptions {
@@ -170,7 +156,6 @@ export interface ImportMediaOptions {
   autoRemux?: boolean;
 }
 
-/** Imports a local file from the user's PC into the media library + catalog DB. */
 export async function importMedia(file: File, opts: ImportMediaOptions = {}): Promise<MediaItem> {
   const headers: Record<string, string> = {
     "Content-Type": "application/octet-stream",
@@ -202,12 +187,9 @@ export async function updateMedia(id: string, patch: { resumeSec?: number; tags?
   });
 }
 
-/** Deletes the catalog row AND the file on disk. */
 export async function deleteMedia(id: string) {
   await fetch(`${API_BASE}/api/media/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
-
-// ---------- ElevenLabs voice finder (extension) ----------
 
 export async function getVoiceCapabilities(): Promise<VoiceCapabilities | null> {
   try {
@@ -291,8 +273,6 @@ export async function auditionElevenLabsVoice(
   }
 }
 
-// ---------- remux tool (extension) ----------
-
 export interface ProbeSummary {
   majorBrand: string | null;
   fragmented: boolean;
@@ -309,7 +289,6 @@ export interface RemuxResult {
   after: ProbeSummary | null;
 }
 
-/** Uploads a local file, gets back a losslessly remuxed copy (ffmpeg -c copy +faststart). */
 export async function remuxFile(file: File, opts: { stripMetadata?: boolean } = {}): Promise<RemuxResult> {
   const res = await fetch(`${API_BASE}/api/remux`, {
     method: "POST",
@@ -338,8 +317,6 @@ export async function remuxFile(file: File, opts: { stripMetadata?: boolean } = 
   return { blob: await res.blob(), filename, before: parse(res.headers.get("x-probe-before")), after: parse(res.headers.get("x-probe-after")) };
 }
 
-// ---------- helpers ----------
-
 export function formatBytes(n: number | null | undefined): string {
   if (!n || n <= 0) return "";
   const units = ["B", "KB", "MB", "GB", "TB"];
@@ -362,7 +339,6 @@ export function formatDuration(sec: number | null | undefined): string {
   return h > 0 ? `${h}:${p(m)}:${p(s)}` : `${m}:${p(s)}`;
 }
 
-/** Triggers a browser download for a URL or Blob. */
 export function saveToDevice(source: string | Blob, filename?: string) {
   const href = typeof source === "string" ? source : URL.createObjectURL(source);
   const a = document.createElement("a");
@@ -373,4 +349,51 @@ export function saveToDevice(source: string | Blob, filename?: string) {
   a.click();
   a.remove();
   if (typeof source !== "string") setTimeout(() => URL.revokeObjectURL(href), 30_000);
+}
+
+export async function searchSite(source: SearchSource, q: string, limit = 12, signal?: AbortSignal): Promise<SearchResponse> {
+  const params = new URLSearchParams({ q, source, limit: String(limit) });
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}/api/search?${params}`, { headers: CLIENT, signal });
+  } catch (err) {
+    if ((err as Error).name === "AbortError") throw err;
+    throw new Error("can't reach the api. is it running? (pnpm dev)");
+  }
+  const body = (await res.json().catch(() => null)) as (SearchResponse & { error?: { code: string; context?: { detail?: string } } }) | null;
+  if (!res.ok || !body || body.error) throw new Error(body?.error?.context?.detail ?? `search failed (HTTP ${res.status})`);
+  return body;
+}
+
+export async function searchCardMeta(url: string, signal?: AbortSignal): Promise<Partial<SearchResult> | null> {
+  try {
+    const res = await fetch(`${API_BASE}/api/search/meta?url=${encodeURIComponent(url)}`, { headers: CLIENT, signal });
+    return res.ok ? ((await res.json()) as Partial<SearchResult>) : null;
+  } catch {
+    return null;
+  }
+}
+
+export const previewUrl = (pageUrl: string) => `${API_BASE}/api/preview?url=${encodeURIComponent(pageUrl)}`;
+
+const prepared = new Map<string, Promise<boolean>>();
+export function preparePreview(pageUrl: string): Promise<boolean> {
+  let p = prepared.get(pageUrl);
+  if (!p) {
+    p = fetch(`${API_BASE}/api/preview/prepare?url=${encodeURIComponent(pageUrl)}`, { headers: CLIENT })
+      .then((r) => r.ok)
+      .catch(() => false);
+    prepared.set(pageUrl, p);
+    if (prepared.size > 200) prepared.delete(prepared.keys().next().value!);
+  }
+  return p;
+}
+
+export async function getPreviewStatus(): Promise<{ enabled: boolean; instagramTestAccount: boolean }> {
+  try {
+    const r = await fetch(`${API_BASE}/api/preview/status`);
+    return r.ok ? await r.json() : { enabled: false, instagramTestAccount: false };
+  } catch {
+    return { enabled: false, instagramTestAccount: false };
+  }
 }

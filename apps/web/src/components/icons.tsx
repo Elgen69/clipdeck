@@ -1,6 +1,5 @@
 import type { SVGProps } from "react";
 
-/** Minimal line icons (24×24, currentColor). Read-only for feature owners: inline your own if you need more. */
 type P = SVGProps<SVGSVGElement>;
 const base = (p: P) => ({
   width: 20,
@@ -14,9 +13,31 @@ const base = (p: P) => ({
   ...p,
 });
 
-/** The app icon. public/favicon.svg is the single source of truth (edit it, then `pnpm icons`). */
 export const Logo = ({ width = 34, height = 34, className }: { width?: number; height?: number; className?: string }) => (
   <img src={`${import.meta.env.BASE_URL}favicon.svg`} width={width} height={height} alt="" className={className} draggable={false} />
+);
+export const IconSearch = (p: P) => (
+  <svg {...base(p)}>
+    <circle cx="11" cy="11" r="6.5" />
+    <path d="m16 16 4 4" />
+  </svg>
+);
+export const IconExternal = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M14 5h5v5M19 5l-8 8M17 14v4a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 5 18V8.5A1.5 1.5 0 0 1 6.5 7H10" />
+  </svg>
+);
+export const IconHome = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" />
+  </svg>
+);
+export const IconFeed = (p: P) => (
+  <svg {...base(p)}>
+    <rect x="6" y="3.5" width="12" height="17" rx="3" />
+    <path d="M3 6.5v11M21 6.5v11" />
+    <path d="M10.5 9.5v5l4-2.5z" fill="currentColor" />
+  </svg>
 );
 export const IconSave = (p: P) => (
   <svg {...base(p)}>
@@ -103,6 +124,12 @@ export const IconMusic = (p: P) => (
 export const IconMute = (p: P) => (
   <svg {...base(p)}>
     <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5" />
+  </svg>
+);
+export const IconVolume = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" />
+    <path d="M15.5 9a4.5 4.5 0 0 1 0 6M18.2 6.5a8 8 0 0 1 0 11" />
   </svg>
 );
 export const IconPlay = (p: P) => (

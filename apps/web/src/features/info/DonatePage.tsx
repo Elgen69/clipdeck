@@ -13,7 +13,6 @@ export default function DonatePage() {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
-      /* clipboard blocked */
     }
   };
 

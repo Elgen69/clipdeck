@@ -15,7 +15,6 @@ import "./enhance.css";
 
 const TARGET_LABEL: Record<EnhanceTarget, string> = { auto: "auto", "720": "720p", "1080": "1080p", "1440": "1440p", "2160": "4K" };
 
-/** Upscale a library video into a new file. The original is never modified. */
 export default function EnhanceDialog({ media, onClose }: { media: MediaItem; onClose(): void }) {
   const { setOpen } = useQueue();
   const [caps, setCaps] = useState<EnhanceCapabilities | null | undefined>(undefined);
@@ -59,7 +58,7 @@ export default function EnhanceDialog({ media, onClose }: { media: MediaItem; on
   }
 
   return (
-    <div className="dialog-backdrop" /* outside clicks never close dialogs (AGENTS.md) */>
+    <div className="dialog-backdrop" >
       <div className="dialog enhance" role="dialog" aria-label="upscale">
         <div className="dialog-head">
           <h2>upscale</h2>

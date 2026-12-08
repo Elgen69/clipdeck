@@ -68,7 +68,6 @@ export default function LibraryPage() {
   const queryRef = useRef(debouncedQuery);
   queryRef.current = debouncedQuery;
 
-  // Debounce search input
   useEffect(() => {
     const id = window.setTimeout(() => setDebouncedQuery(query.trim()), 220);
     return () => window.clearTimeout(id);
@@ -96,7 +95,6 @@ export default function LibraryPage() {
     void fetchItems(debouncedQuery, false, 0);
   }, [debouncedQuery, fetchItems]);
 
-  // Auto-refresh when any download or upscale finishes
   const doneCount = jobs.filter((j) => j.status === "done").length;
   const prevDoneRef = useRef(doneCount);
   useEffect(() => {
@@ -106,7 +104,6 @@ export default function LibraryPage() {
     }
   }, [doneCount, fetchItems]);
 
-  // Refresh when the window regains focus
   useEffect(() => {
     const onFocus = () => {
       void fetchItems(queryRef.current, false, 0);

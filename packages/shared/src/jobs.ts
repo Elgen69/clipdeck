@@ -5,10 +5,8 @@ export type JobStatus = "queued" | "downloading" | "processing" | "done" | "erro
 
 export interface Job {
   id: string;
-  /** "download" (media tunnel) or "enhance" (upscale of a library item); missing = download */
   kind?: "download" | "enhance";
   tunnelId: string;
-  /** signed `/tunnel` url; GET it to save the finished file */
   tunnelUrl: string;
   url: string;
   service: string;
@@ -16,17 +14,12 @@ export interface Job {
   filename: string;
   mode: DownloadMode;
   status: JobStatus;
-  /** short human text, e.g. "merging formats" */
   stage: string;
-  /** 0–100 for the current part, null while unknown */
   percent: number | null;
   downloadedBytes: number | null;
   totalBytes: number | null;
-  /** bytes per second */
   speed: number | null;
-  /** seconds */
   eta: number | null;
-  /** error code (error.api.*) when status is "error" */
   error: string | null;
   mediaId: string | null;
   createdAt: string;

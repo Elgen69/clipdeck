@@ -6,9 +6,7 @@ export type Theme = "auto" | "dark" | "light";
 export interface AppSettings extends Omit<ResolvedRequest, "url"> {
   theme: Theme;
   reduceMotion: boolean;
-  /** download the finished file to this device automatically */
   autoSave: boolean;
-  /** open the queue panel when a download starts */
   openQueueOnStart: boolean;
   subtitleLang?: string;
   youtubeDubLang?: string;
@@ -71,7 +69,6 @@ export function useSettings(): AppSettings {
   );
 }
 
-/** Build the `POST /` request body for a url from the current settings. */
 export function buildRequest(url: string, s: AppSettings = state): DownloadRequest {
   const body: DownloadRequest = {
     url,

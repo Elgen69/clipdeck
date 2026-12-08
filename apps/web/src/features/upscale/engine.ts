@@ -1,13 +1,8 @@
-/**
- * In-browser AI upscaler: Real-ESRGAN (SRVGGNetCompact) as ONNX, run on the visitor's own GPU via WebGPU.
- * Models are built by `pnpm models:web` into public/models. Frames are processed in fixed-size tiles so the GPU
- * compiles its shaders once and memory stays flat whatever the resolution.
- */
 import * as ort from "onnxruntime-web/webgpu";
 import wasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url";
 
 ort.env.wasm.wasmPaths = { wasm: wasmUrl };
-ort.env.wasm.numThreads = 1; // no SharedArrayBuffer / cross-origin isolation needed; the GPU does the work
+ort.env.wasm.numThreads = 1;
 
 export interface WebModel {
   id: string;
@@ -36,8 +31,8 @@ export async function hasWebGPU(): Promise<boolean> {
   }
 }
 
-const TILE = 256; // input pixels per tile edge
-const OVERLAP = 12; // context pixels on each side, discarded after inference
+const TILE = 256;
+const OVERLAP = 12;
 
 export class Upscaler {
   private constructor(
@@ -57,10 +52,6 @@ export class Upscaler {
     await this.session.release();
   }
 
-  /**
-   * Upscales `src` (any drawable of size w×h) by the model's factor into `out` (resized to w*s × h*s).
-   * Tiles share one input shape (min(TILE, w) × min(TILE, h)) and overlap so seams don't show.
-   */
   async run(src: CanvasImageSource, w: number, h: number, out: OffscreenCanvas | HTMLCanvasElement, signal?: AbortSignal) {
     const s = this.scale;
     const tw = Math.min(TILE, w);
@@ -84,7 +75,6 @@ export class Upscaler {
     for (let y0 = 0; y0 < h; y0 += stepY) {
       for (let x0 = 0; x0 < w; x0 += stepX) {
         if (signal?.aborted) throw new DOMException("cancelled", "AbortError");
-        // window of exactly tw×th that contains [x0, x0+step) plus as much context as fits
         const wx = Math.max(0, Math.min(w - tw, x0 - OVERLAP));
         const wy = Math.max(0, Math.min(h - th, y0 - OVERLAP));
         for (let y = 0; y < th; y++) {
@@ -109,7 +99,6 @@ export class Upscaler {
           px[p + 2] = Math.max(0, Math.min(255, data[2 * oplane + i] * 255 + 0.5));
           px[p + 3] = 255;
         }
-        // keep only this tile's own region (drops the overlap context)
         const cw = Math.min(stepX, w - x0);
         const chh = Math.min(stepY, h - y0);
         octx.putImageData(tileOut, (wx) * s, (wy) * s, (x0 - wx) * s, (y0 - wy) * s, cw * s, chh * s);

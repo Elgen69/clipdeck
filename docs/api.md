@@ -159,6 +159,25 @@ Returns server health and configured media directory.
 - **`DELETE /api/media/:id`** — Permanently deletes the file from storage, removes the row from the catalog DB, and removes any vector index entries (`204`, or `404`).
 - **`GET /api/media/:id/stream`** (and `HEAD`) — Streams the media file inline with `Accept-Ranges: bytes` and HTTP `206 Partial Content` for instant player seeking. Append `?download=1` to receive `Content-Disposition: attachment`.
 
+### Direct Ad-Free Stream Playback
+- **`POST /api/play/resolve`** — Accepts `{ "url": "<media url>" }`, resolves the direct stream URL via `yt-dlp -J` without downloading to disk, and returns a signed `playbackUrl` (plus `isHls`, `title`, `platform`, `durationSec`, `width`, `height`, `uploader`, `thumb`). Rate-limited and SSRF-checked in public mode.
+- **`GET /api/play/proxy`** (and `HEAD`) — HMAC-signed stream proxy (`sid`, `sig`, optional `u`) that forwards required upstream headers, supports HTTP `Range` (`206`), rewrites HLS `.m3u8` playlists into signed proxy URLs, and serves CORS-enabled streams for in-player playback + WebGL2 polish.
+
+### Anonymous Deterministic Suggestions
+- **`GET /api/suggestions`** — Paginated (8 per page) deterministic suggestion engine with zero logins, zero watch-history writes, and zero LLM calls. Query params: `url`, `title`, `platform`, `extractorId`, `uploader`, `filename`, `currentMediaId`, `durationSec`, `vertical`, `scope` (`smart` | `channel` | `all`), `q` (optional custom query), `page`, and `prefer` (optional local-only channel hints). Combines anonymous YouTube Innertube (`/next` + channel `/browse` Shorts/Videos), Dailymotion owner/related feeds, cross-platform search (`youtube`, `tiktok`, `instagram`, `dailymotion`), and deterministic format/duration/channel/bigram filtering.
+
+### Search & Account-Free Feed
+
+The server makes every request to the sites, so the visitor's own YouTube/TikTok/Instagram accounts never see a search or a view.
+
+- **`GET /api/search?q=<words>&source=<source>&limit=12`**: one site's keyword results; the web app fires one request per source and shows each as it answers. `source` is `youtube` | `tiktok` | `instagram` | `dailymotion` | `soundcloud`; `limit` ≤ 24. Response `SearchResponse` `{ source, query, items: SearchResult[], cached }` (`packages/shared/src/search.ts`), cached on disk 15 min (60 min for tiktok / instagram), and served up to 7 days old when the live search fails. Errors: `400 error.api.search.empty`, `400 error.api.search.source`, `502 error.api.search.failed` with `context.detail`, or `503 error.api.search.failed` with `context.retryAfterSec` and a `Retry-After` header while the site's search is cooling down after a rate limit.
+  - youtube / soundcloud: `yt-dlp ytsearchN:` / `scsearchN:` (flat). dailymotion: its public Data API. tiktok / instagram: the Tavily API when `TAVILY_API_KEY` is set (free plan, no card), the Brave Search API when `BRAVE_SEARCH_API_KEY` is set, each capped at `SEARCH_API_MONTHLY_LIMIT` (950) requests a month, then the Brave Search page, then DuckDuckGo HTML, with `site:` (yt-dlp has no keyword search there), so coverage is whatever the web index has. Their covers are filled in on the server before the response (up to 6 s), so most cards arrive with a full cover.
+- **`GET /api/search/meta?url=<tiktok or instagram video url>`**: `{ thumb, title, durationSec, uploader }` for a card that arrived without a cover (yt-dlp, about 3 s, cached on disk 24 h; misses cached 30 min; concurrent requests for one video share one fetch). `404` for other URLs, when unknown, or while that site is cooling down.
+- **`GET /api/search/status`**: `{ engines: { <gate>: { coolingDownSec } }, searchApiKey, apis: [{ api, usedThisMonth, monthlyLimit }] }` for gates `youtube`, `soundcloud`, `dailymotion`, `tavily`, `brave-api`, `brave`, `ddg`, `tiktok-meta`, `instagram-meta`; `searchApiKey` is true when any search API key is set.
+- **`GET /api/preview?url=<page url>`**: the clip as fragmented MP4 (`video/mp4`, no length, not seekable). The server resolves it with yt-dlp (no cookies) and remuxes with ffmpeg. `404` when it can't be resolved (private, paywalled), `503` when `MAX_PREVIEW_STREAMS` (6) are already running. Rate-limited and SSRF-checked in public mode.
+- **`GET /api/preview/prepare?url=<page url>`**: resolve ahead of time so the clip starts fast: `{ ok, vertical }`.
+- **`GET /api/preview/status`**: `{ enabled, instagramTestAccount }`.
+
 ### Lossless Remux Tool
 
 - **`POST /api/remux`** — Accepts raw binary file bytes (`Content-Type: application/octet-stream`) with header `x-filename: <encodeURIComponent(filename)>`.

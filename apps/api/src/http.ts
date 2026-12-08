@@ -68,13 +68,11 @@ export async function readJson(req: IncomingMessage, limit = 1024 * 1024): Promi
   return raw ? JSON.parse(raw) : {};
 }
 
-/** RFC 5987 Content-Disposition with an ASCII fallback. */
 export function contentDisposition(kind: "attachment" | "inline", filename: string) {
   const ascii = filename.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
   return `${kind}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
 }
 
-/** Streams a file with HTTP Range support (206), so players can seek instantly. */
 export function serveFile(
   req: IncomingMessage,
   res: ServerResponse,
@@ -102,7 +100,6 @@ export function serveFile(
       start = Number(m[1]);
       if (m[2]) end = Math.min(Number(m[2]), size - 1);
     } else {
-      // suffix range: the last N bytes
       start = Math.max(0, size - Number(m[2]));
     }
     if (start > end || start >= size) {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { isLowRes, type MediaItem, type SkipStepSeconds } from "@vpd/shared";
+import Hls from "hls.js";
+import { errorMessage, isLowRes, type MediaItem, type SkipStepSeconds } from "@vpd/shared";
 import {
   formatBytes,
   formatDuration,
@@ -8,21 +9,39 @@ import {
   mediaDownloadUrl,
   mediaStreamUrl,
   mediaThumbUrl,
+  requestMedia,
   saveToDevice,
   updateMedia,
 } from "../../lib/api";
 import { hrefFor, navigate } from "../../lib/router";
+import { buildRequest, useSettings } from "../../lib/settings";
+import { tunnelIdFromUrl, useQueue } from "../queue/QueueContext";
 import { POLISH_PRESETS, WebGLPolishRenderer, type PolishPreset } from "./webglPolish";
 import { SuggestionRail } from "./SuggestionRail";
+import { resolveDirectStream, type ResolvedStream } from "./streamClient";
+import { recordLocalTaste, type SuggestionItem } from "./suggestionsEngine";
 import EnhanceDialog from "../enhance/EnhanceDialog";
 import { VoiceMatchDialog } from "../voice/VoiceMatchDialog";
 import "./player.css";
 
-const MIN_SPEED = 0.5;
-const MAX_SPEED = 2.0;
+const MIN_SPEED = 0.2;
+const MAX_SPEED = 16.0;
 const MIN_ZOOM = 0.3;
 const MAX_ZOOM = 3.0;
 const SKIP_CHOICES: SkipStepSeconds[] = [5, 10, 15, 30];
+
+function stepSpeed(current: number, dir: 1 | -1, coarse = false): number {
+  if (coarse) return clamp(Math.round((current + dir) * 10) / 10, MIN_SPEED, MAX_SPEED);
+  let delta = 0.1;
+  if (dir > 0) {
+    if (current >= 8) delta = 1.0;
+    else if (current >= 3) delta = 0.5;
+  } else {
+    if (current > 8) delta = 1.0;
+    else if (current > 3) delta = 0.5;
+  }
+  return clamp(Math.round((current + dir * delta) * 10) / 10, MIN_SPEED, MAX_SPEED);
+}
 
 const LS_SPEED = "qp_speed";
 const LS_SKIP = "qp_skip";
@@ -44,7 +63,6 @@ function readPolish(): PolishPreset {
     const raw = localStorage.getItem(LS_POLISH);
     if (raw && (POLISH_PRESETS as readonly string[]).includes(raw)) return raw as PolishPreset;
   } catch {
-    /* ignore */
   }
   return "off";
 }
@@ -79,7 +97,6 @@ function readPillPos(): { x: number; y: number } | null {
       return { x: parsed.x, y: parsed.y };
     }
   } catch {
-    /* ignore */
   }
   return null;
 }
@@ -98,15 +115,23 @@ function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
+  const settings = useSettings();
+  const { track } = useQueue();
   const [media, setMedia] = useState<MediaItem | null>(null);
   const [enhancing, setEnhancing] = useState(false);
   const [loading, setLoading] = useState<boolean>(mediaId !== null);
   const [notFound, setNotFound] = useState<boolean>(false);
   const [recent, setRecent] = useState<MediaItem[]>([]);
   const [localFile, setLocalFile] = useState<LocalMedia | null>(null);
+  const [remoteStream, setRemoteStream] = useState<ResolvedStream | null>(null);
+  const [resolvingUrl, setResolvingUrl] = useState<string | null>(null);
+  const [streamSaving, setStreamSaving] = useState(false);
+  const [streamSavedUrl, setStreamSavedUrl] = useState<string | null>(null);
+  const [upNextItems, setUpNextItems] = useState<SuggestionItem[]>([]);
+  const [upNextHasMore, setUpNextHasMore] = useState(false);
+  const [nextPageSeq, setNextPageSeq] = useState(0);
   const [dragOver, setDragOver] = useState(false);
 
-  // Playback state
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -115,7 +140,6 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
   const [volume, setVolumeState] = useState<number>(() => clamp(readNum(LS_VOL, 1.0), 0, 1));
   const [muted, setMuted] = useState<boolean>(() => readNum(LS_VOL, 1.0) === 0);
 
-  // View transform & HUD state
   const [zoom, setZoomState] = useState(1.0);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [pillPos, setPillPos] = useState<{ x: number; y: number } | null>(() => readPillPos());
@@ -123,22 +147,18 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
   const [uiHidden, setUiHidden] = useState(false);
   const [draggingVideo, setDraggingVideo] = useState(false);
 
-  // Real-time GPU polish / upscaler state
   const [polish, setPolishState] = useState<PolishPreset>(() => readPolish());
   const [splitCompare, setSplitCompare] = useState(false);
   const [webglReady, setWebglReady] = useState(true);
   const [showSuggestions, setShowSuggestions] = useState<boolean>(() => readSuggestionsPref());
   const [voiceOpen, setVoiceOpen] = useState(false);
 
-  // Seek bar state
   const [scrubbing, setScrubbing] = useState(false);
   const [hoverTip, setHoverTip] = useState({ pct: 0, time: 0 });
 
-  // Center OSD
   const [osdText, setOsdText] = useState("");
   const [osdVisible, setOsdVisible] = useState(false);
 
-  // Refs
   const stageRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -153,8 +173,10 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
   const currentTimeRef = useRef<number>(0);
   const durationRef = useRef<number>(0);
   const blobUrlRef = useRef<string | null>(null);
+  const hlsRef = useRef<Hls | null>(null);
+  const resolveAbortRef = useRef<AbortController | null>(null);
+  const playedKeysRef = useRef<Set<string>>(new Set());
 
-  // Keep latest values in refs for unmount/keydown/drag handlers
   const speedRef = useRef(speed);
   speedRef.current = speed;
   const skipRef = useRef(skipSec);
@@ -175,9 +197,12 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
   mediaIdRef.current = mediaId;
   const localFileRef = useRef(localFile);
   localFileRef.current = localFile;
+  const remoteStreamRef = useRef(remoteStream);
+  remoteStreamRef.current = remoteStream;
 
-  const videoSrc = localFile ? localFile.url : mediaId ? mediaStreamUrl(mediaId) : null;
-  const activeTitle = localFile ? localFile.name : media?.title ?? null;
+  const videoSrc = remoteStream ? remoteStream.playbackUrl : localFile ? localFile.url : mediaId ? mediaStreamUrl(mediaId) : null;
+  const useHlsJs = Boolean(remoteStream?.isHls && Hls.isSupported());
+  const activeTitle = remoteStream ? remoteStream.title : localFile ? localFile.name : media?.title ?? null;
 
   const showOsd = useCallback((msg: string) => {
     setOsdText(msg);
@@ -190,7 +215,7 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
     setUiHidden(false);
     if (idleTimerRef.current) window.clearTimeout(idleTimerRef.current);
     const v = videoRef.current;
-    if (v && !v.paused && v.src) {
+    if (v && !v.paused && (v.src || v.currentSrc || hlsRef.current)) {
       idleTimerRef.current = window.setTimeout(() => setUiHidden(true), 2200);
     }
   }, []);
@@ -200,11 +225,15 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
       const clamped = clamp(Math.round(next * 10) / 10, MIN_SPEED, MAX_SPEED);
       setSpeedState(clamped);
       speedRef.current = clamped;
-      if (videoRef.current) videoRef.current.playbackRate = clamped;
+      if (videoRef.current) {
+        try {
+          videoRef.current.playbackRate = clamped;
+        } catch {
+        }
+      }
       try {
         localStorage.setItem(LS_SPEED, String(clamped));
       } catch {
-        /* ignore */
       }
       if (announce) showOsd(`${clamped.toFixed(1)}x`);
     },
@@ -218,7 +247,6 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
       try {
         localStorage.setItem(LS_SKIP, String(sec));
       } catch {
-        /* ignore */
       }
       if (announce) showOsd(`skip ±${sec}s`);
     },
@@ -239,7 +267,6 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
       try {
         localStorage.setItem(LS_VOL, String(clamped));
       } catch {
-        /* ignore */
       }
       if (announce) showOsd(isMuted ? "muted" : `vol ${Math.round(clamped * 100)}%`);
     },
@@ -258,6 +285,22 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
     setMuted(nextMuted);
     showOsd(nextMuted ? "muted" : `vol ${Math.round(v.volume * 100)}%`);
   }, [applyVolume, showOsd]);
+
+  const autoMutedRef = useRef(false);
+  const startPlayback = useCallback(
+    (v: HTMLVideoElement) => {
+      v.play().catch((err: unknown) => {
+        if ((err as { name?: string } | null)?.name !== "NotAllowedError") return;
+        v.muted = true;
+        autoMutedRef.current = true;
+        setMuted(true);
+        v.play()
+          .then(() => showOsd("playing muted · press m for sound"))
+          .catch(() => showOsd("press play to start"));
+      });
+    },
+    [showOsd],
+  );
 
   const applyZoom = useCallback(
     (next: number, announce = true) => {
@@ -301,7 +344,6 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
       try {
         localStorage.setItem(LS_POLISH, next);
       } catch {
-        /* ignore */
       }
       if (announce) showOsd(`polish: ${next}`);
     },
@@ -314,7 +356,6 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
       try {
         localStorage.setItem(LS_SUGGESTIONS, String(next));
       } catch {
-        /* ignore */
       }
       showOsd(next ? "side cards: on" : "side cards: off");
       return next;
@@ -329,7 +370,7 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
 
   const togglePlay = useCallback(() => {
     const v = videoRef.current;
-    if (!v || !v.src) return;
+    if (!v || (!v.src && !v.currentSrc && !hlsRef.current)) return;
     if (v.paused) {
       v.play().catch(() => {});
     } else {
@@ -347,17 +388,17 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
 
   const togglePip = useCallback(async () => {
     const v = videoRef.current;
-    if (!document.pictureInPictureEnabled || !v || !v.src) return;
+    if (!document.pictureInPictureEnabled || !v || (!v.src && !v.currentSrc && !hlsRef.current)) return;
     try {
       if (document.pictureInPictureElement) await document.exitPictureInPicture();
       else await v.requestPictureInPicture();
     } catch {
-      /* ignore */
     }
   }, []);
 
   const saveResumeNow = useCallback((time: number) => {
     if (!Number.isFinite(time) || time < 0) return;
+    if (remoteStreamRef.current) return;
     const rounded = Math.floor(time);
     const activeLocal = localFileRef.current;
     const activeMediaId = mediaIdRef.current;
@@ -365,7 +406,6 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
       try {
         localStorage.setItem(`qp_pos_${activeLocal.name}`, String(rounded));
       } catch {
-        /* ignore */
       }
     } else if (activeMediaId) {
       updateMedia(activeMediaId, { resumeSec: rounded }).catch(() => {});
@@ -373,10 +413,12 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
     lastSavedResumeRef.current = Date.now();
   }, []);
 
-  // Load media item or recent list
   useEffect(() => {
     let cancelled = false;
     if (mediaId) {
+      playedKeysRef.current.add(`lib:${mediaId}`);
+      setRemoteStream(null);
+      setLocalFile(null);
       setLoading(true);
       setNotFound(false);
       getMedia(mediaId)
@@ -406,12 +448,14 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
     };
   }, [mediaId]);
 
-  // Save resume position on true unmount ONLY + clean up timers and blob URLs
   useEffect(() => {
     return () => {
       if (osdTimerRef.current) window.clearTimeout(osdTimerRef.current);
       if (idleTimerRef.current) window.clearTimeout(idleTimerRef.current);
-      if (currentTimeRef.current > 0 && (mediaIdRef.current || localFileRef.current)) {
+      resolveAbortRef.current?.abort();
+      hlsRef.current?.destroy();
+      hlsRef.current = null;
+      if (currentTimeRef.current > 0 && (mediaIdRef.current || localFileRef.current) && !remoteStreamRef.current) {
         saveResumeNow(currentTimeRef.current);
       }
       if (blobUrlRef.current) {
@@ -421,9 +465,53 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
     };
   }, [saveResumeNow]);
 
-  // Open local file
+  useEffect(() => {
+    const video = videoRef.current;
+    if (hlsRef.current) {
+      hlsRef.current.destroy();
+      hlsRef.current = null;
+    }
+    if (!video || !remoteStream?.isHls) return;
+
+    if (Hls.isSupported()) {
+      const hls = new Hls({
+        enableWorker: true,
+        lowLatencyMode: false,
+      });
+      hlsRef.current = hls;
+      hls.loadSource(remoteStream.playbackUrl);
+      hls.attachMedia(video);
+      hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        video.playbackRate = speedRef.current;
+        video.volume = volumeRef.current;
+        startPlayback(video);
+      });
+      hls.on(Hls.Events.ERROR, (_event, data) => {
+        if (!data.fatal) return;
+        if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+          hls.startLoad();
+        } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+          hls.recoverMediaError();
+        } else {
+          hls.destroy();
+          if (hlsRef.current === hls) hlsRef.current = null;
+          showOsd("stream error — try another or save");
+        }
+      });
+      return () => {
+        hls.destroy();
+        if (hlsRef.current === hls) hlsRef.current = null;
+      };
+    } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
+      video.src = remoteStream.playbackUrl;
+    }
+  }, [remoteStream, showOsd, startPlayback]);
+
   const openLocalFile = useCallback(
     (file: File) => {
+      resolveAbortRef.current?.abort();
+      setResolvingUrl(null);
+      setRemoteStream(null);
       if (blobUrlRef.current) URL.revokeObjectURL(blobUrlRef.current);
       const url = URL.createObjectURL(file);
       blobUrlRef.current = url;
@@ -438,7 +526,119 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
     [resetView],
   );
 
-  // Keyboard shortcuts
+  const playSuggestion = useCallback(
+    async (item: SuggestionItem) => {
+      recordLocalTaste(item.uploader);
+      const current = videoRef.current;
+      if (current && autoMutedRef.current) {
+        autoMutedRef.current = false;
+        current.muted = false;
+        setMuted(false);
+      }
+      if (item.libraryMediaId) {
+        resolveAbortRef.current?.abort();
+        setResolvingUrl(null);
+        setRemoteStream(null);
+        setLocalFile(null);
+        playedKeysRef.current.add(`lib:${item.libraryMediaId}`);
+        navigate(`/player/${encodeURIComponent(item.libraryMediaId)}`);
+        return;
+      }
+      if (!item.url) return;
+
+      resolveAbortRef.current?.abort();
+      const ctrl = new AbortController();
+      resolveAbortRef.current = ctrl;
+      setResolvingUrl(item.url);
+      current?.pause();
+      showOsd("loading ad-free stream...");
+
+      const res = await resolveDirectStream(item.url, ctrl.signal);
+      if (ctrl.signal.aborted) return;
+      setResolvingUrl(null);
+
+      if (!res.ok) {
+        if (res.code !== "aborted") showOsd(errorMessage(res.code));
+        return;
+      }
+
+      if (blobUrlRef.current) {
+        URL.revokeObjectURL(blobUrlRef.current);
+        blobUrlRef.current = null;
+      }
+      setLocalFile(null);
+      setNotFound(false);
+      setLoading(false);
+      setStreamSavedUrl(null);
+      setRemoteStream(res.stream);
+      playedKeysRef.current.add(`url:${item.url}`);
+      setCurrentTime(0);
+      setDuration(res.stream.durationSec ?? 0);
+      resetView(false);
+      showOsd(`playing: ${res.stream.title.slice(0, 28)}`);
+    },
+    [resetView, showOsd],
+  );
+
+  const prefetchedRef = useRef(new Set<string>());
+  useEffect(() => {
+    const upcoming = upNextItems
+      .filter((item) => !item.libraryMediaId && item.url && item.url !== remoteStream?.sourceUrl && !prefetchedRef.current.has(item.url))
+      .slice(0, 2);
+    for (const item of upcoming) {
+      prefetchedRef.current.add(item.url);
+      void resolveDirectStream(item.url);
+    }
+  }, [upNextItems, remoteStream?.sourceUrl]);
+
+  const handleRailItemsChange = useCallback((items: SuggestionItem[], meta: { page: number; hasMore: boolean }) => {
+    setUpNextItems(items);
+    setUpNextHasMore(meta.hasMore);
+  }, []);
+
+  const playNext = useCallback(() => {
+    if (resolvingUrl) return;
+    const isCurrent = (item: SuggestionItem) =>
+      Boolean(media?.id && !remoteStream && item.libraryMediaId === media.id) ||
+      Boolean(remoteStream?.sourceUrl && item.url && item.url === remoteStream.sourceUrl);
+    const keyOf = (item: SuggestionItem) => (item.libraryMediaId ? `lib:${item.libraryMediaId}` : `url:${item.url}`);
+
+    const fresh = upNextItems.find((item) => !isCurrent(item) && !playedKeysRef.current.has(keyOf(item)));
+    if (fresh) {
+      void playSuggestion(fresh);
+      return;
+    }
+    if (upNextHasMore) {
+      setNextPageSeq((s) => s + 1);
+      showOsd("loading next 8 samples...");
+      return;
+    }
+    const fallback = upNextItems.find((item) => !isCurrent(item));
+    if (fallback) {
+      void playSuggestion(fallback);
+    } else {
+      showOsd("no next video in list");
+    }
+  }, [media?.id, playSuggestion, remoteStream, resolvingUrl, showOsd, upNextHasMore, upNextItems]);
+
+  const saveCurrentStreamToLibrary = useCallback(async () => {
+    if (!remoteStream || streamSaving || streamSavedUrl === remoteStream.sourceUrl) return;
+    setStreamSaving(true);
+    try {
+      const res = await requestMedia(buildRequest(remoteStream.sourceUrl, settings));
+      if (res.status === "tunnel" || res.status === "redirect") {
+        const tid = tunnelIdFromUrl(res.url);
+        if (tid) track(tid);
+        setStreamSavedUrl(remoteStream.sourceUrl);
+        showOsd("queued to save in library");
+      } else if (res.status === "error") {
+        showOsd(errorMessage(res.error.code));
+      }
+    } finally {
+      setStreamSaving(false);
+    }
+  }, [remoteStream, settings, showOsd, streamSavedUrl, streamSaving, track]);
+
   useEffect(() => {
     if (!videoSrc) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -450,10 +650,10 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
 
       if (k === "a") {
         e.preventDefault();
-        applySpeed(speedRef.current - 0.1);
+        applySpeed(stepSpeed(speedRef.current, -1, e.shiftKey));
       } else if (k === "d") {
         e.preventDefault();
-        applySpeed(speedRef.current + 0.1);
+        applySpeed(stepSpeed(speedRef.current, 1, e.shiftKey));
       } else if (k === "s" || k === "r") {
         e.preventDefault();
         applySpeed(1.0);
@@ -496,6 +696,9 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
       } else if (k === "g") {
         e.preventDefault();
         toggleSuggestions();
+      } else if (k === "n") {
+        e.preventDefault();
+        playNext();
       } else if (k === "b" && polishRef.current !== "off") {
         e.preventDefault();
         setSplitCompare((prev) => {
@@ -507,9 +710,8 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [videoSrc, applySpeed, applyVolume, applyZoom, cyclePolish, resetIdle, resetView, seekBy, showOsd, toggleFs, toggleMute, togglePlay, toggleSuggestions]);
+  }, [videoSrc, applySpeed, applyVolume, applyZoom, cyclePolish, playNext, resetIdle, resetView, seekBy, showOsd, toggleFs, toggleMute, togglePlay, toggleSuggestions]);
 
-  // Real-time WebGL2 polish rendering loop (only active when polish !== "off")
   useEffect(() => {
     const canvas = canvasRef.current;
     const video = videoRef.current;
@@ -553,7 +755,6 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
       }
     };
 
-    // Draw immediately (handles paused video / preset switch / seek)
     drawFrame();
     scheduleNext();
 
@@ -576,7 +777,6 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
     };
   }, [videoSrc, polish, splitCompare]);
 
-  // Wheel zoom on stage (non-passive so preventDefault works)
   useEffect(() => {
     const el = stageRef.current;
     if (!el || !videoSrc) return;
@@ -588,7 +788,6 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
     return () => el.removeEventListener("wheel", onWheel);
   }, [videoSrc, applyZoom]);
 
-  // Video drag-to-pan (4px threshold; click without drag toggles play/pause)
   const vidDragRef = useRef({ active: false, moved: false, startX: 0, startY: 0, panX0: 0, panY0: 0 });
 
   const onVideoPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -628,12 +827,10 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
     try {
       e.currentTarget.releasePointerCapture(e.pointerId);
     } catch {
-      /* ignore */
     }
     if (!d.moved) togglePlay();
   };
 
-  // Draggable VSC pill
   const pillDragRef = useRef({ active: false, moved: false, startX: 0, startY: 0, left0: 0, top0: 0 });
 
   const onPillPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -676,20 +873,17 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
     try {
       e.currentTarget.releasePointerCapture(e.pointerId);
     } catch {
-      /* ignore */
     }
     if (d.moved && pillPos) {
       try {
         localStorage.setItem(LS_PILL, JSON.stringify(pillPos));
       } catch {
-        /* ignore */
       }
     } else if ((e.target as HTMLElement).dataset.role === "speed-label") {
       applySpeed(1.0);
     }
   };
 
-  // Seek bar scrubbing
   const computeScrub = (clientX: number) => {
     const row = seekRowRef.current;
     const v = videoRef.current;
@@ -731,11 +925,9 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
     try {
       e.currentTarget.releasePointerCapture(e.pointerId);
     } catch {
-      /* ignore */
     }
   };
 
-  // Drag & drop local video onto stage or picker
   const onDragOver = (e: DragEvent) => {
     e.preventDefault();
     setDragOver(true);
@@ -752,7 +944,6 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
 
   const blurBtn = (e: React.MouseEvent<HTMLButtonElement>) => e.currentTarget.blur();
 
-  // Video lifecycle handlers
   const onLoadedMetadata = () => {
     const v = videoRef.current;
     if (!v) return;
@@ -764,9 +955,9 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
     setDuration(dur);
 
     let resumeAt = 0;
-    if (media && media.resumeSec > 3) {
+    if (!remoteStream && media && media.resumeSec > 3) {
       resumeAt = media.resumeSec;
-    } else if (localFile) {
+    } else if (!remoteStream && localFile) {
       resumeAt = readNum(`qp_pos_${localFile.name}`, 0);
     }
     if (resumeAt > 3 && dur > 8 && resumeAt < dur - 5) {
@@ -774,7 +965,7 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
       currentTimeRef.current = resumeAt;
       setCurrentTime(resumeAt);
     }
-    v.play().catch(() => {});
+    startPlayback(v);
   };
 
   const onTimeUpdate = () => {
@@ -792,7 +983,6 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
 
   return (
     <div className="player-shell">
-      {/* Header row */}
       <header className="player-header">
         <div className="player-header-left">
           <button type="button" className="btn sm" onClick={() => navigate("/library")}>
@@ -800,7 +990,15 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
           </button>
           <div className="player-title-wrap">
             <div className="player-title">{activeTitle ?? "player"}</div>
-            {media && (
+            {remoteStream && (
+              <div className="player-sub">
+                <span className="player-stream-badge">ad-free stream</span>
+                <span>{remoteStream.platform}</span>
+                {remoteStream.width && remoteStream.height && <span>{remoteStream.width}×{remoteStream.height}</span>}
+                {remoteStream.uploader && <span>{remoteStream.uploader}</span>}
+              </div>
+            )}
+            {!remoteStream && media && (
               <div className="player-sub">
                 <span>{media.platform}</span>
                 {media.width && media.height && <span>{media.width}×{media.height}</span>}
@@ -808,12 +1006,12 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
                 {media.wasRemuxed && <span>remuxed</span>}
               </div>
             )}
-            {!media && localFile && <div className="player-sub">local file</div>}
+            {!remoteStream && !media && localFile && <div className="player-sub">local file</div>}
           </div>
         </div>
 
         <div className="player-header-right">
-          {media && media.audioCodec && (
+          {!remoteStream && media && media.audioCodec && (
             <button
               type="button"
               className="btn sm"
@@ -829,7 +1027,7 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
           <button type="button" className="btn sm" onClick={() => fileInputRef.current?.click()}>
             open file
           </button>
-          {media?.width && media.height ? (
+          {!remoteStream && media?.width && media.height ? (
             <button
               type="button"
               className={`btn sm${isLowRes(media.width, media.height) ? " accent" : ""}`}
@@ -839,14 +1037,25 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
               upscale
             </button>
           ) : null}
-          {media && (
+          {remoteStream ? (
             <button
               type="button"
               className="btn sm primary"
-              onClick={() => saveToDevice(mediaDownloadUrl(media.id), media.filename)}
+              disabled={streamSaving || streamSavedUrl === remoteStream.sourceUrl}
+              onClick={() => void saveCurrentStreamToLibrary()}
             >
-              save to device
+              {streamSavedUrl === remoteStream.sourceUrl ? "queued ✓" : streamSaving ? "saving..." : "save to library"}
             </button>
+          ) : (
+            media && (
+              <button
+                type="button"
+                className="btn sm primary"
+                onClick={() => saveToDevice(mediaDownloadUrl(media.id), media.filename)}
+              >
+                save to device
+              </button>
+            )
           )}
         </div>
       </header>
@@ -864,7 +1073,6 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
         }}
       />
 
-      {/* Error / loading states for missing library item */}
       {mediaId && loading && (
         <div className="player-picker-wrap">
           <div className="empty-state">loading media...</div>
@@ -884,7 +1092,6 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
         </div>
       )}
 
-      {/* Picker view when no media is loaded */}
       {!videoSrc && !loading && !notFound && (
         <div
           className="player-picker-wrap"
@@ -954,21 +1161,20 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
             <div className="section">
               <div className="section-title">shortcuts</div>
               <div className="player-keys" style={{ marginTop: 8 }}>
-                <div><kbd>A</kbd> / <kbd>D</kbd> speed ±0.1x (0.5–2.0x)</div>
+                <div><kbd>A</kbd> / <kbd>D</kbd> speed (0.2–16.0x; <kbd>Shift</kbd> ±1x)</div>
                 <div><kbd>S</kbd> or <kbd>R</kbd> reset speed to 1.0x</div>
                 <div><kbd>←</kbd> / <kbd>→</kbd> skip (5s / 10s / 15s / 30s)</div>
                 <div><kbd>↑</kbd> / <kbd>↓</kbd> volume ±5% · <kbd>M</kbd> mute</div>
                 <div><kbd>-</kbd> / <kbd>=</kbd> or wheel zoom · <kbd>0</kbd> recenter</div>
                 <div><kbd>Space</kbd> / <kbd>K</kbd> play · <kbd>F</kbd> fullscreen · <kbd>V</kbd> badge</div>
                 <div><kbd>E</kbd> live gpu polish (subtle / crisp / vivid) · <kbd>B</kbd> before/after split</div>
-                <div><kbd>G</kbd> toggle floating side suggestion cards</div>
+                <div><kbd>G</kbd> toggle floating side suggestion cards · <kbd>N</kbd> next video</div>
               </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* Active Player Stage */}
       {videoSrc && !notFound && (
         <div
           ref={stageRef}
@@ -990,7 +1196,7 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
               ref={videoRef}
               className={`player-video ${polish !== "off" && webglReady ? "canvas-active" : ""}`}
               crossOrigin={localFile ? undefined : "anonymous"}
-              src={videoSrc}
+              src={useHlsJs ? undefined : videoSrc}
               playsInline
               preload="metadata"
               onLoadedMetadata={onLoadedMetadata}
@@ -1016,12 +1222,11 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
             {polish !== "off" && webglReady && <canvas ref={canvasRef} className="player-canvas" />}
           </div>
 
-          {/* Draggable VSC corner pill */}
           <div
             ref={pillRef}
             className={`vsc-pill ${pillHidden ? "hidden-hud" : ""}`}
             style={pillPos ? { left: pillPos.x, top: pillPos.y } : undefined}
-            title="drag to move · click number to reset · A: -0.1, D: +0.1, V: hide"
+            title="drag to move · click number to reset · A/D: speed up to 16x (Shift ±1x), V: hide"
             onPointerDown={onPillPointerDown}
             onPointerMove={onPillPointerMove}
             onPointerUp={onPillPointerUp}
@@ -1033,10 +1238,10 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
               <button
                 type="button"
                 className="vsc-btn"
-                title="slower (A)"
+                title="slower (A · Shift+A -1x)"
                 onClick={(e) => {
                   blurBtn(e);
-                  applySpeed(speed - 0.1);
+                  applySpeed(stepSpeed(speed, -1, e.shiftKey));
                 }}
               >
                 -
@@ -1044,10 +1249,10 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
               <button
                 type="button"
                 className="vsc-btn"
-                title="faster (D)"
+                title="faster (D · Shift+D +1x, up to 16x)"
                 onClick={(e) => {
                   blurBtn(e);
-                  applySpeed(speed + 0.1);
+                  applySpeed(stepSpeed(speed, 1, e.shiftKey));
                 }}
               >
                 +
@@ -1068,28 +1273,59 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
             </div>
           </div>
 
-          {/* Center OSD */}
           <div className={`player-osd ${osdVisible ? "visible" : ""}`}>{osdText}</div>
 
-          {/* Floating rectangular discovery side-cards */}
+          {resolvingUrl && (
+            <div className="player-resolving-pill" role="status">
+              resolving ad-free stream…
+            </div>
+          )}
+
           {activeTitle && (
             <SuggestionRail
-              context={{
-                title: activeTitle,
-                platform: media?.platform ?? "local",
-                sourceUrl: media?.sourceUrl ?? null,
-                extractorId: media?.extractorId ?? null,
-                uploader: media?.uploader ?? null,
-                filename: media?.filename ?? localFile?.name ?? null,
-                currentMediaId: media?.id ?? null,
-              }}
+              context={
+                remoteStream
+                  ? {
+                      title: remoteStream.title,
+                      platform: remoteStream.platform,
+                      sourceUrl: remoteStream.sourceUrl,
+                      extractorId: remoteStream.extractorId,
+                      uploader: remoteStream.uploader,
+                      filename: null,
+                      currentMediaId: null,
+                      durationSec: remoteStream.durationSec ?? (duration > 0 ? duration : null),
+                      vertical: Boolean(
+                        (remoteStream.height && remoteStream.width && remoteStream.height > remoteStream.width) ||
+                          /\/shorts\//i.test(remoteStream.sourceUrl),
+                      ),
+                    }
+                  : {
+                      title: activeTitle,
+                      platform: media?.platform ?? "local",
+                      sourceUrl: media?.sourceUrl ?? null,
+                      extractorId: media?.extractorId ?? null,
+                      uploader: media?.uploader ?? null,
+                      filename: media?.filename ?? localFile?.name ?? null,
+                      currentMediaId: media?.id ?? null,
+                      durationSec: media?.durationSec ?? (duration > 0 ? duration : null),
+                      vertical: Boolean(
+                        (media?.height && media?.width && media.height > media.width) ||
+                          (media?.sourceUrl && /\/shorts\//i.test(media.sourceUrl)),
+                      ),
+                    }
+              }
               visible={showSuggestions}
+              loadingUrl={resolvingUrl}
+              activeUrl={remoteStream?.sourceUrl ?? media?.sourceUrl ?? null}
+              activeMediaId={remoteStream ? null : media?.id ?? null}
+              nextPageSeq={nextPageSeq}
+              onPlayItem={(item) => void playSuggestion(item)}
+              onItemsChange={handleRailItemsChange}
               onClose={toggleSuggestions}
               onNotify={showOsd}
             />
           )}
 
-          {/* Bottom Control Bar */}
           <div
             className="player-bottom"
             onMouseEnter={() => {
@@ -1148,13 +1384,24 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
                 >
                   {skipSec}s ▶
                 </button>
+                <button
+                  type="button"
+                  className="mini-btn"
+                  title="play next video from up-next (N)"
+                  disabled={Boolean(resolvingUrl) || (upNextItems.length === 0 && !upNextHasMore)}
+                  onClick={(e) => {
+                    blurBtn(e);
+                    playNext();
+                  }}
+                >
+                  {resolvingUrl ? "loading…" : "next ⏭"}
+                </button>
                 <span className="time-text">
                   {formatDuration(currentTime)} / {formatDuration(duration)}
                 </span>
               </div>
 
               <div className="bar-right">
-                {/* Audio cluster */}
                 <div className="player-cluster" title="audio (M mute, Up/Down arrows ±5%)">
                   <button
                     type="button"
@@ -1202,7 +1449,6 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
                   </button>
                 </div>
 
-                {/* Live GPU Polish / Upscaler cluster */}
                 <div className="player-cluster" title="live gpu polish / upscaler (E cycle, B before/after split)">
                   <button
                     type="button"
@@ -1234,7 +1480,6 @@ export default function PlayerPage({ mediaId }: { mediaId: string | null }) {
                   )}
                 </div>
 
-                {/* Zoom cluster */}
                 <div className="player-cluster" title="zoom (- / + / wheel) · drag video to pan · 0 to reset">
                   <button
                     type="button"

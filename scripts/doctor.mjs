@@ -1,4 +1,3 @@
-// `pnpm tools:check`: checks every tool the app needs, with fix hints. Exit code 1 if anything required is missing.
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
@@ -23,7 +22,6 @@ check("ffmpeg", ffmpeg.ok, ffmpeg.ok ? first(ffmpeg.out) : "install: winget inst
 const ffprobe = sh("ffprobe", ["-version"], { shell: false });
 check("ffprobe", ffprobe.ok, ffprobe.ok ? first(ffprobe.out) : "comes with ffmpeg");
 
-// optional: AI upscaler (the "fast" upscaler needs only ffmpeg)
 const esrgan = path.join(ROOT, "tools", "realesrgan", process.platform === "win32" ? "realesrgan-ncnn-vulkan.exe" : "realesrgan-ncnn-vulkan");
 const hasEsrgan = fs.existsSync(process.env.REALESRGAN_BIN || esrgan);
 console.log(`${hasEsrgan ? green("✓") : yellow("!")} Real-ESRGAN (AI upscaler, optional)${dim(hasEsrgan ? "" : "  install: pnpm tools:upscaler")}`);

@@ -1,7 +1,7 @@
-// `pnpm verify`: the one command to run before calling work done. typecheck → smoke → web build.
 import { runInherit } from "./lib.mjs";
 
 const steps = [
+  ["standards", "node", ["scripts/standards/check.mjs", "--errors-only"]],
   ["typecheck", "pnpm", ["-r", "typecheck"]],
   ["smoke", "node", ["scripts/smoke.mjs"]],
   ["web build", "pnpm", ["--filter", "@vpd/web", "exec", "vite", "build", "--logLevel", "warn"]],

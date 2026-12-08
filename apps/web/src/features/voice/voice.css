@@ -1,4 +1,3 @@
-/* Automated ElevenLabs Voice Detective modal styles */
 .voice-card {
   max-width: 660px;
 }
@@ -54,7 +53,6 @@
   margin: 10px 0;
 }
 
-/* Automated steps trace */
 .voice-steps {
   display: flex;
   flex-wrap: wrap;
@@ -71,7 +69,6 @@
   color: var(--ok);
 }
 
-/* Sticky A/B comparison box (Original clip + transcribed text) */
 .voice-ab-box {
   background: var(--surface-2);
   border: 1px solid var(--border-strong);
@@ -201,7 +198,6 @@
   cursor: pointer;
 }
 
-/* close guard + saved runs (Claude) */
 .voice-confirm {
   display: grid;
   gap: 8px;

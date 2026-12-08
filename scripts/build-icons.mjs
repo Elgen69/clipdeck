@@ -1,5 +1,3 @@
-// `pnpm icons`: renders apps/web/public/favicon.svg into the PNG icons (apple-touch, PWA, social preview)
-// with a headless Chromium browser (Edge or Chrome). Deterministic; re-run after editing the SVG.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -19,7 +17,6 @@ const candidates = isWin
 const browser = process.env.CHROME_BIN || candidates.find((c) => fs.existsSync(c));
 if (!check("headless browser", Boolean(browser), browser ?? "set CHROME_BIN")) process.exit(1);
 
-// name → [size, full bleed]. iOS and Android maskable icons get a square canvas: the OS applies its own rounded mask.
 const ICONS = {
   "apple-touch-icon.png": [180, true],
   "icon-192.png": [192, false],

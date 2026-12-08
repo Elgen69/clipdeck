@@ -1,13 +1,9 @@
-// `node scripts/browser/cdp-bridge.mjs` (run in the background): holds ONE DevTools connection to your running
-// browser, so its "allow remote debugging?" prompt appears only once, and relays commands from 127.0.0.1:9339.
-// POST {method, params, sessionId} -> CDP result. Drive it with scripts/browser/cdp.py. See docs/runbooks/browser-automation.md.
-// Profile: BROWSER_PROFILE_DIR (default: Opera GX Stable). Stop it when done (kill the process) to drop the connection.
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 
 const profile = process.env.BROWSER_PROFILE_DIR || path.join(process.env.APPDATA ?? "", "Opera Software", "Opera GX Stable");
-const portFile = path.join(profile, "DevToolsActivePort"); // written by the browser when remote debugging is on
+const portFile = path.join(profile, "DevToolsActivePort");
 const [port, wsPath] = fs.readFileSync(portFile, "utf8").trim().split(/\r?\n/);
 const ws = new WebSocket(`ws://127.0.0.1:${port}${wsPath}`);
 let seq = 0;

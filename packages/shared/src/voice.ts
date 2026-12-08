@@ -1,22 +1,15 @@
 /** extension: Automated ElevenLabs voice detective (extract → isolate → transcribe → match → say same words). */
 
 export interface VoiceClipRequest {
-  /** Start timestamp in seconds (defaults to 0). */
   startSec?: number;
-  /** Clip duration in seconds (clamped 5–30, defaults to 15). */
   durationSec?: number;
-  /** Apply local ffmpeg vocal bandpass + denoise + loudness normalization. */
   cleanLocal?: boolean;
 }
 
 export interface VoiceMatchRequest extends VoiceClipRequest {
-  /** Run ElevenLabs /v1/audio-isolation first to strip background music & SFX. */
   isolateAudio?: boolean;
-  /** Run ElevenLabs /v1/speech-to-text on the exact clip timeframe so candidate voices can speak the same words. */
   transcribe?: boolean;
-  /** Max similar voices to return (1–25, default 8). */
   topK?: number;
-  /** Similarity threshold 0..2 (lower = stricter match; omit for auto multi-pass). */
   similarityThreshold?: number;
   gender?: string;
   age?: string;
@@ -25,15 +18,9 @@ export interface VoiceMatchRequest extends VoiceClipRequest {
 
 export interface VoiceAuditionRequest {
   voiceId: string;
-  /** Exact transcribed words from the video clip (capped at 300 chars). */
   text: string;
   modelId?: string;
-  /**
-   * The candidate's labels. If ElevenLabs refuses the voice (free plans can't speak Voice Library voices
-   * via the API), the server speaks the words with the closest *premade* voice instead (see `VoiceStandIn`).
-   */
   hints?: Pick<VoiceMatchItem, "gender" | "accent" | "age" | "useCase" | "description">;
-  /** default true */
   allowStandIn?: boolean;
 }
 
@@ -41,7 +28,6 @@ export interface VoiceAuditionRequest {
 export interface VoiceStandIn {
   voiceId: string;
   name: string;
-  /** why the candidate itself couldn't speak */
   reason: "error.voice.paid_plan_required" | "error.voice.voice_not_in_account";
 }
 
@@ -65,12 +51,9 @@ export interface VoiceMatchResponse {
   isolated: boolean;
   startSec: number;
   clipDurationSec: number;
-  /** Ephemeral URL to play back the exact extracted audio clip for A/B comparison. */
   sampleUrl: string;
-  /** Transcribed speech from that exact timeframe (empty if transcription disabled or failed). */
   transcript: string;
   languageCode: string | null;
-  /** Ordered log of every automated flow step that ran. */
   stepsRun: string[];
 }
 

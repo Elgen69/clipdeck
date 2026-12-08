@@ -4,9 +4,6 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import net from "node:net";
 import { config } from "./config.js";
 
-// ---------------------------------------------------------------- who is asking
-
-/** Client IP; proxy headers are only trusted with TRUST_PROXY=true. */
 export function clientIp(req: IncomingMessage): string {
   if (config.trustProxy) {
     const cf = req.headers["cf-connecting-ip"];
@@ -19,16 +16,10 @@ export function clientIp(req: IncomingMessage): string {
 
 const CLIENT_ID = /^[A-Za-z0-9_-]{16,64}$/;
 
-/**
- * Who owns a job: the web app's random per-browser id (`X-VPD-Client` header, or `?client=` for EventSource),
- * falling back to the IP for direct API clients. Only used to scope what each visitor can *see*; limits use the IP.
- */
 export function clientOwner(req: IncomingMessage, url?: URL): string {
   const id = req.headers["x-vpd-client"] ?? url?.searchParams.get("client") ?? "";
   return typeof id === "string" && CLIENT_ID.test(id) ? `c:${id}` : `ip:${clientIp(req)}`;
 }
-
-// ---------------------------------------------------------------- rate limiting
 
 const windows = new Map<string, { count: number; reset: number }>();
 setInterval(() => {
@@ -36,10 +27,6 @@ setInterval(() => {
   for (const [k, w] of windows) if (w.reset <= now) windows.delete(k);
 }, 60_000).unref();
 
-/**
- * Fixed-window limiter with IETF draft RateLimit headers. Returns false, having already
- * answered 429 `error.api.rate_exceeded`, when the caller is over the limit. `bucket` separates endpoints.
- */
 export function rateLimit(req: IncomingMessage, res: ServerResponse, bucket = "default", max = config.rateLimitMax): boolean {
   if (max <= 0) return true;
   const key = `${bucket}:${clientIp(req)}`;
@@ -61,8 +48,6 @@ export function rateLimit(req: IncomingMessage, res: ServerResponse, bucket = "d
   res.end(body);
   return false;
 }
-
-// ---------------------------------------------------------------- SSRF
 
 function privateV4(ip: string) {
   const [a, b] = ip.split(".").map(Number);
@@ -87,7 +72,6 @@ export function isPrivateAddress(ip: string): boolean {
   return low === "::" || low === "::1" || /^f[cd]/.test(low) || /^fe[89ab]/.test(low) || low.startsWith("ff");
 }
 
-/** Public mode: refuse links that point at this machine or a private network (before yt-dlp ever sees them). */
 export async function isPublicUrl(raw: string): Promise<boolean> {
   let url: URL;
   try {
@@ -103,11 +87,9 @@ export async function isPublicUrl(raw: string): Promise<boolean> {
     const addrs = await dns.lookup(host, { all: true, verbatim: true });
     return addrs.length > 0 && addrs.every((a) => !isPrivateAddress(a.address));
   } catch {
-    return true; // unresolvable here: let yt-dlp report the real error
+    return true;
   }
 }
-
-// ---------------------------------------------------------------- capacity
 
 export function diskIsLow(): boolean {
   if (config.minFreeDiskMb <= 0) return false;

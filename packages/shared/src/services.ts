@@ -1,7 +1,4 @@
-/**
- * Services shown in the "supported services" list. Extraction is done by yt-dlp,
- * which supports far more sites; this is the curated, tested-first set.
- */
+/** Services shown in the "supported services" list. */
 export const FEATURED_SERVICES = [
   "bilibili",
   "bluesky",

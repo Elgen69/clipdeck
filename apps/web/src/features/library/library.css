@@ -1,4 +1,3 @@
-/* Library page + LocalFileModal styles */
 .lib-head-row {
   display: flex;
   align-items: center;
@@ -239,7 +238,6 @@
   margin-top: 14px;
 }
 
-/* Validation / Import Modal */
 .modal-backdrop {
   position: fixed;
   inset: 0;

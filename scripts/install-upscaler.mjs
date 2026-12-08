@@ -1,5 +1,3 @@
-// `pnpm tools:upscaler`: downloads the Real-ESRGAN ncnn-vulkan binary + models into tools/realesrgan/.
-// Deterministic, no AI needed. Re-run with --force to reinstall. Works on Windows, Linux and macOS.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -27,13 +25,11 @@ const res = await fetch(`${RELEASE}/${zipName}`);
 if (!check("download", res.ok, `HTTP ${res.status}`)) process.exit(1);
 fs.writeFileSync(zip, Buffer.from(await res.arrayBuffer()));
 
-// tar (bsdtar) ships with Windows 10+ and reads zip; unzip is the fallback elsewhere
 fs.mkdirSync(dest, { recursive: true });
 let out = sh("tar", ["-xf", zip, "-C", dest], { shell: false });
 if (!out.ok) out = sh("unzip", ["-o", zip, "-d", dest], { shell: false });
 if (!check("extract", out.ok, out.ok ? "" : out.out)) process.exit(1);
 
-// some zips nest everything in a folder: flatten it
 const inner = fs.readdirSync(dest).filter((n) => fs.statSync(path.join(dest, n)).isDirectory() && n !== "models");
 if (!fs.existsSync(exe) && inner.length === 1) {
   const sub = path.join(dest, inner[0]);
@@ -47,7 +43,6 @@ const models = fs.existsSync(path.join(dest, "models")) ? fs.readdirSync(path.jo
 check("binary", fs.existsSync(exe), exe);
 check("models", models.length > 0, models.map((m) => m.replace(".param", "")).join(", "));
 
-// one real frame through the GPU proves Vulkan works
 const probeIn = path.join(dest, "_probe.png");
 const probeOut = path.join(dest, "_probe_x2.png");
 sh("ffmpeg", ["-y", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=64x64", "-frames:v", "1", probeIn], { shell: false });

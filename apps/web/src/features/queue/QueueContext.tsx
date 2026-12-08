@@ -9,7 +9,6 @@ interface QueueState {
   connected: boolean;
   open: boolean;
   setOpen(open: boolean): void;
-  /** Follow a job started from this tab: auto-saves it to the device when done (if enabled). */
   track(jobId: string): void;
 }
 

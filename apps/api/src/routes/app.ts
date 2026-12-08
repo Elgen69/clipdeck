@@ -16,13 +16,13 @@ import { stores } from "../storage/adapters.js";
 import { MEDIA_EXTS, registerFile } from "../storage/library.js";
 import { getTunnel, tunnelUrl } from "../tunnels.js";
 import { baseUrl } from "./download.js";
+import { handleStreamProxy } from "./streamProxy.js";
+import { handleSuggestions } from "./suggestions.js";
 
-/** Routes our extensions under /api/*. Returns false when nothing matched. */
 export async function handleApp(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
   const p = url.pathname;
   const m = req.method ?? "GET";
   let match: RegExpExecArray | null;
-  // public mode: each visitor only sees and controls their own jobs
   const scope = config.isPublic ? clientOwner(req, url) : undefined;
   const mine = (jobId: string) => !scope || queue.ownerOf(jobId) === scope;
 
@@ -31,7 +31,6 @@ export async function handleApp(req: IncomingMessage, res: ServerResponse, url: 
     return true;
   }
 
-  // ---------- processing queue ----------
   if (p === "/api/jobs" && m === "GET") {
     sendJson(res, 200, { jobs: queue.list(scope) });
     return true;
@@ -62,13 +61,18 @@ export async function handleApp(req: IncomingMessage, res: ServerResponse, url: 
     return true;
   }
 
-  // public mode: no server library (visitors keep files on their own device)
+  if (p.startsWith("/api/play/") && (await handleStreamProxy(req, res, url))) {
+    return true;
+  }
+  if (p === "/api/suggestions" && (await handleSuggestions(req, res, url))) {
+    return true;
+  }
+
   if (config.isPublic && p.startsWith("/api/media")) {
     sendStatus(res, 404);
     return true;
   }
 
-  // ---------- upscaler ----------
   if (p === "/api/enhance/capabilities" && m === "GET") {
     sendJson(res, 200, await capabilities(url.searchParams.get("refresh") === "1"));
     return true;
@@ -85,7 +89,6 @@ export async function handleApp(req: IncomingMessage, res: ServerResponse, url: 
     return true;
   }
 
-  // ---------- ElevenLabs voice finder ----------
   if (p === "/api/voice/capabilities" && m === "GET") {
     sendJson(res, 200, { serverKeyConfigured: Boolean(config.elevenlabsApiKey), byokSupported: true });
     return true;
@@ -191,7 +194,6 @@ export async function handleApp(req: IncomingMessage, res: ServerResponse, url: 
     return true;
   }
 
-  // ---------- library ----------
   if (p === "/api/media" && m === "GET") {
     const q = url.searchParams.get("q") ?? undefined;
     const rawLimit = Number(url.searchParams.get("limit") ?? "0");
@@ -265,7 +267,6 @@ export async function handleApp(req: IncomingMessage, res: ServerResponse, url: 
     return true;
   }
 
-  // ---------- remux tool ----------
   if (p === "/api/remux" && m === "POST") {
     await remux(req, res);
     return true;
@@ -274,7 +275,6 @@ export async function handleApp(req: IncomingMessage, res: ServerResponse, url: 
   return false;
 }
 
-/** open SSE streams → the owner they may see (undefined = everything, local mode) */
 const sseClients = new Map<ServerResponse, string | undefined>();
 
 function broadcast(event: JobEvent) {

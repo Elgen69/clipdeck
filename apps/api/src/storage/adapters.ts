@@ -18,8 +18,6 @@ export interface StorageBundle {
   vector: VectorIndexProvider;
 }
 
-// ---------- blob storage: local folder ----------
-
 export function createLocalStorage(root: string): StorageProvider {
   const resolve = (key: string) => {
     const full = path.resolve(root, key);
@@ -50,8 +48,6 @@ export function createLocalStorage(root: string): StorageProvider {
     localPath: (key) => resolve(key),
   };
 }
-
-// ---------- catalog: SQLite (node:sqlite, zero dependencies) ----------
 
 const COLUMNS = [
   "id",
@@ -128,7 +124,7 @@ export function createSqliteCatalog(file: string): CatalogRepository & { findByS
   return {
     kind: "sqlite",
     async upsertMedia(item) {
-      upsert.run(toRow(item) as any);
+      upsert.run(toRow(item));
       return fromRow(byKey.get(item.storageKey) as Record<string, unknown>);
     },
     async getMediaById(id) {
@@ -183,8 +179,6 @@ export function createSqliteCatalog(file: string): CatalogRepository & { findByS
     },
   };
 }
-
-// ---------- vector index: disabled until a provider is plugged in ----------
 
 export function createNoopVectorProvider(): VectorIndexProvider {
   return {

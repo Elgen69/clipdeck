@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useInstance } from "../lib/instance";
 import { hrefFor, type Route } from "../lib/router";
-import { IconHeart, IconInfo, IconLibrary, IconRemux, IconSave, IconSettings, IconSpark, IconUpscale, Logo } from "./icons";
+import { IconFeed, IconHeart, IconHome, IconInfo, IconLibrary, IconRemux, IconSettings, IconSpark, IconUpscale, Logo } from "./icons";
 
 interface Item {
   route: Route["name"];
@@ -12,10 +12,11 @@ interface Item {
 }
 
 const TOP: Item[] = [
-  { route: "save", path: "/", label: "save", icon: <IconSave /> },
-  { route: "remux", path: "/remux", label: "remux", icon: <IconRemux />, badge: "β" },
-  { route: "upscale", path: "/upscale", label: "upscale", icon: <IconUpscale />, badge: "AI" },
+  { route: "save", path: "/", label: "home", icon: <IconHome /> },
+  { route: "feed", path: "/feed", label: "feed", icon: <IconFeed />, badge: "new" },
   { route: "library", path: "/library", label: "library", icon: <IconLibrary /> },
+  { route: "upscale", path: "/upscale", label: "upscale", icon: <IconUpscale />, badge: "AI" },
+  { route: "remux", path: "/remux", label: "remux", icon: <IconRemux />, badge: "β" },
 ];
 
 const BOTTOM: Item[] = [
@@ -29,16 +30,16 @@ export function Sidebar({ route }: { route: Route }) {
   const { library } = useInstance();
   const active = route.name === "player" ? "library" : route.name;
   const render = (item: Item) => (
-    <a key={item.route} href={hrefFor(item.path)} className={`nav-item${active === item.route ? " active" : ""}`}>
-      {item.icon}
-      <span>{item.label}</span>
+    <a key={item.route} href={hrefFor(item.path)} className={`nav-item${active === item.route ? " active" : ""}`} aria-current={active === item.route ? "page" : undefined}>
+      <span className="nav-icon">{item.icon}</span>
+      <span className="nav-label">{item.label}</span>
       {item.badge && <span className="nav-badge">{item.badge}</span>}
     </a>
   );
   return (
     <nav className="sidebar" aria-label="main">
       <a className="sidebar-logo" href={hrefFor("/")} aria-label="home">
-        <Logo />
+        <Logo width={40} height={40} />
       </a>
       {TOP.filter((i) => library || i.route !== "library").map(render)}
       <div className="sidebar-spacer" />

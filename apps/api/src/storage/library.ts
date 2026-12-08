@@ -20,7 +20,6 @@ export interface RegisterMeta {
   probe?: ProbeInfo | null;
 }
 
-/** Adds (or refreshes) a file inside the media dir in the catalog. */
 export async function registerFile(fullPath: string, meta: RegisterMeta = {}): Promise<MediaItem> {
   const storageKey = path.relative(config.mediaDir, fullPath).split(path.sep).join("/");
   const existing = stores.catalog.findByStorageKey(storageKey);
@@ -56,7 +55,6 @@ export async function registerFile(fullPath: string, meta: RegisterMeta = {}): P
   return stores.catalog.upsertMedia(item);
 }
 
-/** Picks up files dropped into the media dir by hand and forgets catalog rows whose file is gone. */
 export async function syncMediaDir() {
   const known = new Set<string>();
   for (const name of fs.readdirSync(config.mediaDir)) {

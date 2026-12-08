@@ -1,0 +1,9 @@
+#!/usr/bin/env node
+import { execFileSync } from "node:child_process";
+
+try {
+  execFileSync("node", ["scripts/standards/check.mjs", "--staged", "--errors-only"], { stdio: "inherit" });
+} catch {
+  console.error("\nCommit blocked by the standards check. Run `pnpm standards:strip` for comments, fix the rest, then commit again.");
+  process.exit(1);
+}

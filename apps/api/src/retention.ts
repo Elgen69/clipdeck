@@ -5,7 +5,6 @@ import { queue } from "./queue/jobs.js";
 import { stores } from "./storage/adapters.js";
 import { syncMediaDir } from "./storage/library.js";
 
-/** Public mode: a download lives only as long as its tunnel. Afterwards the job, catalog row and folder go. */
 async function sweep() {
   for (const tunnel of queue.expired()) {
     const job = tunnel.jobId ? queue.get(tunnel.jobId) : null;
@@ -20,10 +19,9 @@ export async function startRetention() {
     await syncMediaDir();
     return;
   }
-  // leftovers from a previous run (crash / restart): their tunnels are gone, so are they
   fs.rmSync(ephemeralDir, { recursive: true, force: true });
   fs.mkdirSync(ephemeralDir, { recursive: true });
-  await syncMediaDir(); // drops catalog rows whose files are gone
+  await syncMediaDir();
   setInterval(() => sweep().catch((err) => console.warn("[retention]", err)), 60_000).unref();
   console.log(`public mode: downloads are deleted ${config.tunnelLifespan}s after they're requested (${path.relative(config.mediaDir, ephemeralDir)})`);
 }

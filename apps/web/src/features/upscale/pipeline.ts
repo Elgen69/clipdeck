@@ -1,8 +1,3 @@
-/**
- * Video → upscaled MP4, entirely in the browser:
- *   <video> seek per frame → Upscaler (WebGPU) → resize to target → WebCodecs H.264 (hardware) → mp4-muxer.
- * Audio is decoded once and re-encoded at 192 kbps AAC (or Opus) so the result has sound.
- */
 import { ArrayBufferTarget, FileSystemWritableFileStreamTarget, Muxer } from "mp4-muxer";
 import type { Upscaler } from "./engine";
 
@@ -33,7 +28,6 @@ function once(target: EventTarget, event: string, signal?: AbortSignal) {
   });
 }
 
-/** Loads a video element for `url` and measures its frame rate by watching a few real frames. */
 export async function openVideo(url: string): Promise<{ video: HTMLVideoElement; info: SourceInfo }> {
   const video = document.createElement("video");
   video.muted = true;
@@ -78,7 +72,6 @@ async function seek(video: HTMLVideoElement, t: number, signal?: AbortSignal) {
 }
 
 async function pickVideoCodec(width: number, height: number, fps: number, bitrate: number) {
-  // High profile; level by size (4.0 ≤ 1080p, 5.1 ≤ 4K, 5.2 beyond)
   const pixels = width * height;
   const levels = pixels <= 2_097_152 ? ["640028", "640033"] : pixels <= 8_912_896 ? ["640033", "640034"] : ["640034"];
   for (const accel of ["prefer-hardware", "no-preference"] as const) {
@@ -105,7 +98,7 @@ async function decodeAudio(blob: Blob): Promise<AudioBuffer | null> {
   try {
     return await new OfflineAudioContext(2, 1, 48_000).decodeAudioData(await blob.arrayBuffer());
   } catch {
-    return null; // silent video, or a codec the browser can't decode
+    return null;
   }
 }
 
@@ -127,13 +120,11 @@ export interface RenderOptions {
   info: SourceInfo;
   outWidth: number;
   outHeight: number;
-  /** stream to disk (Chromium file picker) instead of building the file in memory */
   writable?: FileSystemWritableFileStream;
   signal: AbortSignal;
   onProgress(p: Progress): void;
 }
 
-/** Renders the whole video; resolves to the finished MP4 (null when it was streamed to `writable`). */
 export async function renderVideo(o: RenderOptions): Promise<Blob | null> {
   const { info, outWidth: W, outHeight: H } = o;
   const frames = Math.max(1, Math.floor(info.durationSec * info.fps));
@@ -157,7 +148,6 @@ export async function renderVideo(o: RenderOptions): Promise<Blob | null> {
   const venc = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: (e) => (failure = e) });
   venc.configure(vConfig);
 
-  // ---- audio first (fast): the muxer interleaves by timestamp
   if (audio && aCodec) {
     const aenc = new AudioEncoder({ output: (chunk, meta) => muxer.addAudioChunk(chunk, meta), error: (e) => (failure = e) });
     aenc.configure(aCodec.config);
@@ -175,8 +165,7 @@ export async function renderVideo(o: RenderOptions): Promise<Blob | null> {
     aenc.close();
   }
 
-  // ---- video
-  const sr = document.createElement("canvas"); // model output (w*s × h*s)
+  const sr = document.createElement("canvas");
   const outCanvas = new OffscreenCanvas(W, H);
   const octx = outCanvas.getContext("2d")!;
   octx.imageSmoothingEnabled = true;

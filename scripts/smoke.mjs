@@ -1,5 +1,3 @@
-// `pnpm smoke`: boots the API on a spare port with a throwaway media/data dir and checks every
-// endpoint deterministically (no network needed). `pnpm smoke:online [url]` also does a real download.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -16,7 +14,6 @@ const mediaDir = path.join(work, "media");
 const dataDir = path.join(work, "data");
 fs.mkdirSync(mediaDir, { recursive: true });
 
-// filename templates render in yt-dlp (offline, from a fake info JSON)
 const templates = JSON.parse(fs.readFileSync(path.join(ROOT, "apps/api/src/media/filename-templates.json"), "utf8"));
 const infoJson = path.join(work, "info.json");
 fs.writeFileSync(infoJson, JSON.stringify({ id: "abc123", title: "Test Title", extractor: "generic", extractor_key: "Generic", webpage_url: "https://example.com/v", ext: "mp4", width: 640, height: 360, vcodec: "avc1.4d401e", uploader: "someone", url: "https://example.com/v.mp4", format_id: "0", protocol: "https" }));
@@ -28,7 +25,6 @@ for (const [kind, styles] of Object.entries(templates).filter(([k]) => !k.starts
   }
 }
 
-// fixture: a fragmented MP4 (what HLS/DASH downloads look like) that needs remuxing
 const fixture = path.join(mediaDir, "fixture fragmented.mp4");
 const gen = sh(
   "ffmpeg",
@@ -48,7 +44,7 @@ let apiLog = "";
 api.stdout.on("data", (d) => (apiLog += d));
 api.stderr.on("data", (d) => (apiLog += d));
 
-let pub = null; // the APP_MODE=public instance
+let pub = null;
 function stop(code) {
   for (const proc of [api, pub]) {
     if (!proc) continue;
@@ -76,7 +72,6 @@ const post = (body, headers = {}) =>
 try {
   if (!check("api boots", await waitReady(), apiLog.split("\n")[0])) stop(1);
 
-  // ---- core API contract ----
   const info = await (await fetch(`${BASE}/`)).json();
   check("GET / instance info shape", typeof info.clipdeck?.version === "string" && Array.isArray(info.clipdeck?.services) && typeof info.clipdeck?.startTime === "string" && typeof info.git?.commit === "string");
 
@@ -95,7 +90,6 @@ try {
   const pre = await fetch(`${BASE}/`, { method: "OPTIONS" });
   check("CORS preflight", pre.status === 204 && pre.headers.get("access-control-allow-origin") === "*");
 
-  // ---- library ----
   let lib = { items: [] };
   for (let i = 0; i < 20 && lib.items.length === 0; i++) {
     lib = await (await fetch(`${BASE}/api/media`)).json();
@@ -159,7 +153,6 @@ try {
     check("GET /api/voice/clips/unknown → 404", (await fetch(`${BASE}/api/voice/clips/nope`)).status === 404);
   }
 
-  // ---- local PC media import & limits ----
   const badImport = await fetch(`${BASE}/api/media/import`, {
     method: "POST",
     headers: { "Content-Type": "application/octet-stream", "x-filename": encodeURIComponent("malware.exe") },
@@ -186,7 +179,6 @@ try {
     check("GET /api/media?q= searches tags and returns quota fields", byTag.items?.some((x) => x.id === imported.id) && typeof byTag.maxItems === "number" && typeof byTag.totalAll === "number", `${byTag.totalAll}/${byTag.maxItems}`);
   }
 
-  // ---- remux tool ----
   const res = await fetch(`${BASE}/api/remux`, {
     method: "POST",
     headers: { "Content-Type": "application/octet-stream", "x-filename": encodeURIComponent("clip.mp4") },
@@ -198,7 +190,6 @@ try {
   check("remux: 200 + file", res.status === 200 && body.byteLength > 1000, `${body.byteLength} bytes`);
   check("remux: fragmented before, seekable after", before?.fragmented === true && after?.fragmented === false, `${before?.majorBrand} → ${after?.majorBrand}`);
 
-  // ---- metadata stripping (clean for editing / reposting) ----
   const taggedFixture = path.join(work, "tagged.mp4");
   const tagGen = sh(
     "ffmpeg",
@@ -222,11 +213,33 @@ try {
     );
   }
 
-  // ---- jobs ----
   const jobs = await (await fetch(`${BASE}/api/jobs`)).json();
   check("GET /api/jobs", Array.isArray(jobs.jobs));
 
-  // ---- upscaler ----
+  const badPlay = await (
+    await fetch(`${BASE}/api/play/resolve`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: "not-a-url" }),
+    })
+  ).json();
+  check("POST /api/play/resolve bad url → error.api.link.invalid", badPlay.error?.code === "error.api.link.invalid");
+  check("GET /api/play/proxy unknown sid → 404", (await fetch(`${BASE}/api/play/proxy?sid=unknown&sig=bad`)).status === 404);
+
+  const sug = await (await fetch(`${BASE}/api/suggestions?title=&platform=local&scope=channel`)).json();
+  check("GET /api/suggestions returns deterministic paginated shape", Array.isArray(sug.items) && sug.page === 1 && typeof sug.hasMore === "boolean" && sug.scope === "channel");
+
+  const sEmpty = await fetch(`${BASE}/api/search?q=&source=youtube`);
+  check("GET /api/search empty query → 400 error.api.search.empty", sEmpty.status === 400 && (await sEmpty.json()).error?.code === "error.api.search.empty");
+  const sBad = await fetch(`${BASE}/api/search?q=cats&source=myspace`);
+  check("GET /api/search unknown source → 400 error.api.search.source", sBad.status === 400 && (await sBad.json()).error?.code === "error.api.search.source");
+  check("GET /api/search/meta non-tiktok/instagram url → 404", (await fetch(`${BASE}/api/search/meta?url=${encodeURIComponent("https://example.com/video/1")}`)).status === 404);
+  const sStatus = await (await fetch(`${BASE}/api/search/status`)).json();
+  check("GET /api/search/status lists every rate gate", ["youtube", "tavily", "brave-api", "brave", "ddg", "tiktok-meta", "instagram-meta"].every((g) => typeof sStatus.engines?.[g]?.coolingDownSec === "number") && typeof sStatus.searchApiKey === "boolean" && Array.isArray(sStatus.apis));
+  const pStatus = await (await fetch(`${BASE}/api/preview/status`)).json();
+  check("GET /api/preview/status shape", typeof pStatus.enabled === "boolean" && typeof pStatus.instagramTestAccount === "boolean");
+  check("GET /api/preview non-http url → 400", (await fetch(`${BASE}/api/preview?url=${encodeURIComponent("file:///etc/passwd")}`)).status === 400);
+
   const caps = await (await fetch(`${BASE}/api/enhance/capabilities`)).json();
   check("enhance capabilities", caps.enabled === true && caps.engines?.find((e) => e.id === "fast")?.available === true, `encoder ${caps.encoder}, gpu scaling ${caps.gpuScaling}`);
   if (item) {
@@ -257,7 +270,6 @@ try {
       const done = started.status === 202 ? await waitJob(job.id, 180_000) : null;
       const out = done?.mediaId ? await (await fetch(`${BASE}/api/media/${done.mediaId}`)).json() : null;
       hd ??= out;
-      // 320x240 source, auto → 1080 short side = 1440x1080, audio kept
       check(
         `enhance ${engine}: 320x240 → 1440x1080 with audio`,
         out?.width === 1440 && out?.height === 1080 && Boolean(out?.audioCodec) && Math.round(out?.durationSec) === 3,
@@ -270,7 +282,6 @@ try {
     }
   }
 
-  // ---- public mode (second instance, APP_MODE=public) ----
   {
     const PPORT = PORT + 1;
     const PBASE = `http://127.0.0.1:${PPORT}`;
@@ -317,10 +328,22 @@ try {
       check("public: remux upload over REMUX_MAX_MB → 413", big.status === 413);
       const pjobs = await (await fetch(`${PBASE}/api/jobs`, { headers: { "x-vpd-client": "abcdefghijklmnop1234" } })).json();
       check("public: job list is scoped to the visitor", Array.isArray(pjobs.jobs) && pjobs.jobs.length === 0);
+      const pPlaySsrf = await (
+        await fetch(`${PBASE}/api/play/resolve`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: "http://127.0.0.1:9000/api/health" }),
+        })
+      ).json();
+      check("public: direct stream resolve refuses loopback (SSRF)", pPlaySsrf.error?.code === "error.api.link.invalid");
+      const pSugSsrf = await (await fetch(`${PBASE}/api/suggestions?url=${encodeURIComponent("http://127.0.0.1:9000/api/health")}&title=test`)).json();
+      check("public: suggestions refuses loopback source url (SSRF)", pSugSsrf.error?.code === "error.api.link.invalid");
+      check("public: preview refuses loopback url (SSRF)", (await fetch(`${PBASE}/api/preview/prepare?url=${encodeURIComponent("http://127.0.0.1:9000/api/health")}`)).status === 400);
+      const pIg = await (await fetch(`${PBASE}/api/preview/status`)).json();
+      check("public: instagram test-account cookies are never used", pIg.instagramTestAccount === false);
     }
   }
 
-  // ---- optional real download ----
   if (online) {
     console.log(dim(`\nonline: ${onlineUrl}`));
     const t = await (await post({ url: onlineUrl, videoQuality: "360", downloadMode: "auto" })).json();
@@ -333,6 +356,37 @@ try {
       check("POST / filename matches the delivered file", served === t.filename, `${t.filename} vs ${served}`);
       const done = (await (await fetch(`${BASE}/api/jobs`)).json()).jobs[0];
       check("job finished and is in the library", done?.status === "done" && Boolean(done.mediaId), done?.stage);
+    }
+
+    const yt = await (await fetch(`${BASE}/api/search?q=${encodeURIComponent("lofi hip hop")}&source=youtube&limit=4`)).json();
+    if (check("GET /api/search youtube returns results", yt.items?.length > 0 && yt.items.every((i) => i.url && i.title && i.source === "youtube"), `${yt.items?.length ?? 0} items`)) {
+      const ac = new AbortController();
+      const pv = await fetch(`${BASE}/api/preview?url=${encodeURIComponent(yt.items[0].url)}`, { signal: ac.signal });
+      let got = 0;
+      if (pv.ok && pv.body) {
+        const reader = pv.body.getReader();
+        while (got < 200_000) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          got += value.byteLength;
+        }
+        ac.abort();
+      }
+      check("GET /api/preview streams fragmented MP4", pv.status === 200 && pv.headers.get("content-type") === "video/mp4" && got >= 200_000, `${got} bytes`);
+
+      const play = await (
+        await fetch(`${BASE}/api/play/resolve`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: yt.items[0].url }) })
+      ).json();
+      if (check("POST /api/play/resolve youtube (no combined format) → HLS master", Boolean(play.playbackUrl) && play.isHls === true, play.error?.code)) {
+        const master = (await (await fetch(play.playbackUrl)).text()).split("\n");
+        const variantUrl = master[master.findIndex((l) => l.startsWith("#EXT-X-STREAM-INF")) + 1];
+        const variant = (await (await fetch(variantUrl)).text()).split("\n");
+        const segUrl = variant.find((l) => l.startsWith("http"));
+        const seg = Buffer.from(await (await fetch(segUrl)).arrayBuffer());
+        const isTs = seg[0] === 0x47 && seg[188] === 0x47;
+        const isMp4 = ["ftyp", "styp", "moof"].includes(seg.subarray(4, 8).toString("latin1"));
+        check("GET /api/play/proxy passes HLS segments through byte-exact", isTs || isMp4, seg.subarray(0, 8).toString("hex"));
+      }
     }
   }
 } catch (err) {

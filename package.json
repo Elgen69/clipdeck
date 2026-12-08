@@ -21,6 +21,10 @@
     "smoke:online": "node scripts/smoke.mjs --online",
     "e2e:upscale": "node scripts/e2e-upscale.mjs",
     "verify": "node scripts/verify.mjs",
+    "standards:check": "node scripts/standards/check.mjs",
+    "standards:strip": "node scripts/standards/strip-comments.mjs --write",
+    "scaffold:feature": "node scripts/standards/scaffold-feature.mjs",
+    "hooks:install": "node scripts/standards/install-hooks.mjs",
     "icons": "node scripts/build-icons.mjs"
   },
   "devDependencies": {

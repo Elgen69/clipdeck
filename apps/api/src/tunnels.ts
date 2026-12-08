@@ -2,10 +2,6 @@ import crypto from "node:crypto";
 import type { ResolvedRequest } from "@vpd/shared";
 import { config } from "./config.js";
 
-/**
- * A tunnel is a signed, expiring handle for one piece of media. `GET /tunnel` streams it,
- * starting the download job on first use. Kept in memory only.
- */
 export interface Tunnel {
   id: string;
   exp: number;
@@ -15,9 +11,7 @@ export interface Tunnel {
   filename: string;
   thumb?: string;
   jobId: string | null;
-  /** who may see the job in /api/jobs (see guard.clientOwner) */
   owner?: string;
-  /** public mode: private download folder, deleted with the tunnel */
   home?: string;
 }
 
@@ -54,7 +48,6 @@ export function getTunnel(id: string) {
   return tunnels.get(id) ?? null;
 }
 
-/** Expired tunnels are forgotten; their downloaded files stay in the library. */
 setInterval(() => {
   const now = Date.now();
   for (const [id, t] of tunnels) if (t.exp < now) tunnels.delete(id);

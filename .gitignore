@@ -16,9 +16,9 @@ cookies.txt
 *.cookies
 
 # Local databases & downloaded media
-data/
-media/
-downloads/
+/data/
+/media/
+/downloads/
 *.db
 *.db-wal
 *.db-shm

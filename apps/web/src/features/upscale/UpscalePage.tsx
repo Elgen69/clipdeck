@@ -19,7 +19,6 @@ interface Source {
   info: SourceInfo;
 }
 
-/** On-device AI upscaling: runs on the visitor's GPU (WebGPU); nothing is uploaded. */
 export default function UpscalePage({ src }: { src: string | null }) {
   const instance = useInstance();
   const [gpu, setGpu] = useState<boolean | null>(null);
@@ -47,7 +46,6 @@ export default function UpscalePage({ src }: { src: string | null }) {
     };
   }, []);
 
-  // a finished download handed over from the queue: #/upscale/<url>
   useEffect(() => {
     if (!src) return;
     setPhase("loading");
@@ -145,7 +143,7 @@ export default function UpscalePage({ src }: { src: string | null }) {
         const handle = await picker({ suggestedName: name, types: [{ description: "MP4 video", accept: { "video/mp4": [".mp4"] } }] });
         writable = await handle.createWritable();
       } catch {
-        return; // user closed the picker
+        return;
       }
     }
     const ctrl = new AbortController();

@@ -1,4 +1,3 @@
-/* Custom player feature styles — works in both dark and light themes */
 .player-shell {
   height: 100%;
   display: flex;
@@ -53,6 +52,33 @@
   text-overflow: ellipsis;
 }
 
+.player-stream-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(34, 197, 94, 0.18);
+  border: 1px solid rgba(34, 197, 94, 0.42);
+  color: #86efac;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.player-resolving-pill {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 26;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(14, 14, 17, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(10px);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
 .player-header-right {
   display: flex;
   align-items: center;
@@ -60,7 +86,6 @@
   flex-shrink: 0;
 }
 
-/* Stage */
 .player-stage {
   position: relative;
   flex: 1;
@@ -145,7 +170,6 @@
   color: #fff;
 }
 
-/* Tiny draggable Video Speed Controller style pill */
 .vsc-pill {
   position: absolute;
   top: 12px;
@@ -226,7 +250,6 @@
   color: #fff;
 }
 
-/* Center OSD */
 .player-osd {
   position: absolute;
   top: 50%;
@@ -252,7 +275,6 @@
   transform: translate(-50%, -50%) scale(1);
 }
 
-/* Bottom control bar */
 .player-bottom {
   position: absolute;
   left: 0;
@@ -407,7 +429,6 @@
   white-space: nowrap;
 }
 
-/* Picker / Empty state when mediaId is null */
 .player-picker-wrap {
   flex: 1;
   min-height: 0;

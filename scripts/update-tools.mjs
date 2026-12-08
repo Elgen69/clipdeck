@@ -1,5 +1,3 @@
-// `pnpm tools:update`: upgrades yt-dlp (+ curl_cffi) the right way for how it's installed.
-// Sites change often; most "it stopped downloading" problems are fixed by this.
 import { runInherit, sh } from "./lib.mjs";
 
 const pip = sh("python", ["-m", "pip", "show", "yt-dlp"]);

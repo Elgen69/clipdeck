@@ -1,8 +1,3 @@
-// `pnpm e2e:upscale`: proves the in-browser AI upscaler end to end on this machine's GPU, without a human.
-// 1. starts the Vite dev server, 2. opens headless Edge/Chrome with WebGPU via the DevTools protocol,
-// 3. runs the real engine.ts on a frame and compares it with the official Real-ESRGAN ncnn build (PSNR),
-// 4. renders a short video with audio through pipeline.ts and checks the MP4 with ffprobe.
-// Needs: `pnpm models:web`, and `pnpm tools:upscaler` for step 3. No network.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -30,7 +25,6 @@ function finish(code) {
 
 if (!check("web models built", fs.existsSync(path.join(WEB, "public/models/models.json")), "run: pnpm models:web")) finish(1);
 
-// ---- fixtures (served by Vite from public/__e2e__, deleted afterwards)
 fs.mkdirSync(fixtures, { recursive: true });
 const ff = (args) => sh("ffmpeg", ["-v", "error", "-y", ...args], { shell: false });
 ff(["-f", "lavfi", "-i", "testsrc2=size=320x240:rate=25:duration=2", "-f", "lavfi", "-i", "sine=frequency=330:duration=2", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", path.join(fixtures, "clip.mp4")]);
@@ -45,7 +39,6 @@ const browser = [
 ].find((b) => b && fs.existsSync(b));
 if (!check("headless browser", Boolean(browser), browser ?? "set CHROME_BIN")) finish(1);
 
-// ---- servers
 const vite = spawn(process.execPath, [path.join(WEB, "node_modules/vite/bin/vite.js"), "--port", String(PORT), "--strictPort"], { cwd: WEB, stdio: "pipe" });
 procs.push(vite);
 const chrome = spawn(
@@ -70,7 +63,6 @@ const pageWs = await until(async () => (await (await fetch(`http://127.0.0.1:${C
 const viteUp = await until(async () => (await fetch(`http://127.0.0.1:${PORT}/`)).ok);
 if (!check("vite + browser up", Boolean(pageWs && viteUp))) finish(1);
 
-// ---- minimal DevTools protocol client
 const ws = new WebSocket(pageWs);
 await new Promise((r) => ws.addEventListener("open", r, { once: true }));
 let seq = 0;
@@ -101,7 +93,6 @@ try {
   const gpu = await evaluate(`(async () => { const a = await navigator.gpu?.requestAdapter(); return a ? (a.info?.description || a.info?.vendor || "yes") : null })()`);
   if (!check("WebGPU adapter in the browser", Boolean(gpu), String(gpu))) finish(1);
 
-  // ---- 1. one frame vs the official ncnn build
   const frame = await evaluate(`(async () => {
     const { Upscaler, listModels } = await import("/src/features/upscale/engine.ts");
     const model = (await listModels()).find((m) => m.id === "realesr-animevideov3");
@@ -139,7 +130,6 @@ try {
     check("engine output matches official Real-ESRGAN (ncnn)", psnr > 40, `interior PSNR ${psnr.toFixed(1)} dB`);
   } else console.log(dim("  (ncnn comparison skipped: pnpm tools:upscaler)"));
 
-  // ---- 2. full video with audio
   const video = await evaluate(`(async () => {
     const { Upscaler, listModels } = await import("/src/features/upscale/engine.ts");
     const { openVideo, renderVideo } = await import("/src/features/upscale/pipeline.ts");

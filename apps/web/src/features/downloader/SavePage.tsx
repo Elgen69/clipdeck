@@ -1,42 +1,73 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { errorMessage, FEATURED_SERVICES, type DownloadMode, type PickerResponse } from "@vpd/shared";
-import { IconArrowRight, IconClipboard, IconClose, IconLink, IconMusic, IconMute, IconPlus, IconWand, Logo } from "../../components/icons";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { errorMessage, FEATURED_SERVICES, looksLikeUrl, type DownloadMode, type PickerResponse } from "@vpd/shared";
+import { IconArrowRight, IconClipboard, IconClose, IconLink, IconMusic, IconMute, IconPlay, IconSearch, IconWand, Logo } from "../../components/icons";
 import { requestMedia, startTunnelJob } from "../../lib/api";
 import { hrefFor } from "../../lib/router";
 import { buildRequest, updateSettings, useSettings } from "../../lib/settings";
+import { ForYou, SearchResults, type CardEnv } from "../discover/Discover";
+import { useLibrary } from "../discover/library";
+import { libraryIndex, suggestedQueries } from "../discover/seeds";
+import { clearSearch, runSearch, saveResult, searchHistory, useSearchState } from "../discover/store";
 import { tunnelIdFromUrl, useQueue } from "../queue/QueueContext";
 import "./downloader.css";
 
 const MODES: { mode: DownloadMode; label: string; icon: ReactNode; hint: string }[] = [
-  { mode: "auto", label: "auto", icon: <IconWand width={17} height={17} />, hint: "video with audio" },
-  { mode: "audio", label: "audio", icon: <IconMusic width={17} height={17} />, hint: "audio only" },
-  { mode: "mute", label: "mute", icon: <IconMute width={17} height={17} />, hint: "video without audio" },
+  { mode: "auto", label: "video", icon: <IconWand width={16} height={16} />, hint: "video with audio" },
+  { mode: "audio", label: "audio", icon: <IconMusic width={16} height={16} />, hint: "audio only" },
+  { mode: "mute", label: "mute", icon: <IconMute width={16} height={16} />, hint: "video without audio" },
 ];
 
 export default function SavePage() {
   const settings = useSettings();
   const { track } = useQueue();
-  const [url, setUrl] = useState("");
+  const search = useSearchState();
+  const library = useLibrary();
+  const [text, setText] = useState(search.query);
   const [busy, setBusy] = useState(false);
   const [servicesOpen, setServicesOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [picker, setPicker] = useState<PickerResponse | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  const isLink = looksLikeUrl(text);
+  const hasResults = Boolean(search.query);
+  const inLibrary = useMemo(() => libraryIndex(library), [library]);
+  const history = searchHistory();
+  const chips = useMemo(() => suggestedQueries(library, history), [library, history]);
+
   useEffect(() => inputRef.current?.focus(), []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "/" || (e.target as HTMLElement)?.closest("input, textarea, select")) return;
+      e.preventDefault();
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const onSave = useCallback((url: string) => saveResult(url, settings, track, setPicker), [settings, track]);
+  const env: CardEnv = useMemo(() => ({ inLibrary, onSave }), [inLibrary, onSave]);
 
   async function submit(e?: FormEvent) {
     e?.preventDefault();
-    const link = url.trim();
-    if (!link || busy) return;
-    setBusy(true);
+    const value = text.trim();
+    if (!value || busy) return;
     setError(null);
+    if (!looksLikeUrl(value)) {
+      runSearch(value);
+      inputRef.current?.blur();
+      return;
+    }
+    setBusy(true);
+    const link = /^https?:\/\//i.test(value) ? value : `https://${value}`;
     const res = await requestMedia(buildRequest(link, settings));
     setBusy(false);
     if (res.status === "tunnel" || res.status === "redirect") {
       const id = tunnelIdFromUrl(res.url);
       if (id) track(id);
-      setUrl("");
+      setText("");
     } else if (res.status === "picker") {
       setPicker(res);
     } else if (res.status === "error") {
@@ -48,79 +79,82 @@ export default function SavePage() {
 
   async function paste() {
     try {
-      const text = (await navigator.clipboard.readText()).trim();
-      if (text) setUrl(text);
+      const clip = (await navigator.clipboard.readText()).trim();
+      if (clip) setText(clip);
       inputRef.current?.focus();
     } catch {
       setError("clipboard access was blocked. paste with ctrl+v instead.");
     }
   }
 
+  function clear() {
+    setText("");
+    setError(null);
+    clearSearch();
+    inputRef.current?.focus();
+  }
+
+  function trySearch(q: string) {
+    setText(q);
+    runSearch(q);
+  }
+
   return (
-    <div className="save-page">
-      <div className="services-anchor">
-        <button className="services-toggle" onClick={() => setServicesOpen((o) => !o)} aria-expanded={servicesOpen}>
-          <span className={`services-icon${servicesOpen ? " open" : ""}`}>{servicesOpen ? <IconClose width={14} height={14} /> : <IconPlus width={14} height={14} />}</span>
-          supported services
-        </button>
-        {servicesOpen && (
-          <div className="services-popover">
-            <div className="chips">
-              {FEATURED_SERVICES.map((s) => (
-                <span key={s} className="service-chip">
-                  {s}
-                </span>
-              ))}
-              <span className="service-chip more">+ 1000s more via yt-dlp</span>
-            </div>
-            <p className="services-note">
-              listing a site only means the downloader is technically able to read it. it doesn't mean the site endorses or is
-              connected to this app.
-            </p>
-          </div>
-        )}
-      </div>
+    <div className={`home${hasResults ? " has-results" : ""}`}>
+      <div className="home-glow" aria-hidden />
 
-      <div className="save-center">
-        <div className="save-logo" aria-hidden>
-          <Logo width={84} height={84} />
-        </div>
+      <div className="home-head">
+        <a className="home-brand" href={hrefFor("/")} onClick={clear} aria-label="clipdeck home">
+          <Logo width={hasResults ? 40 : 76} height={hasResults ? 40 : 76} className="home-logo" />
+          {!hasResults && (
+            <h1>
+              find it. <em>keep it.</em>
+            </h1>
+          )}
+        </a>
+        {!hasResults && <p className="home-tag">paste a link to save it, or search youtube, tiktok, instagram and more at once. no accounts involved.</p>}
 
-        <form className={`omnibox${busy ? " busy" : ""}`} onSubmit={submit}>
-          <span className="omnibox-icon">
-            <IconLink width={17} height={17} />
+        <form className={`omni${busy ? " busy" : ""}${isLink ? " is-link" : ""}`} onSubmit={submit} role="search">
+          <span className="omni-icon" aria-hidden>
+            {isLink ? <IconLink width={18} height={18} /> : <IconSearch width={18} height={18} />}
           </span>
           <input
             ref={inputRef}
-            className="omnibox-input"
-            type="url"
-            inputMode="url"
+            className="omni-input"
+            type="text"
+            inputMode="search"
+            enterKeyHint={isLink ? "go" : "search"}
             autoComplete="off"
             spellCheck={false}
-            placeholder="paste the link here"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            aria-label="link input"
+            placeholder="search anything, or paste a link"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            aria-label="search or paste a link"
           />
-          {url && !busy && (
-            <button type="button" className="omnibox-clear" onClick={() => setUrl("")} aria-label="clear">
+          {text && !busy && (
+            <button type="button" className="omni-clear" onClick={clear} aria-label="clear">
               <IconClose width={14} height={14} />
             </button>
           )}
-          <button type="submit" className="omnibox-go" disabled={!url.trim() || busy} aria-label="download">
-            {busy ? <span className="spinner" /> : <IconArrowRight width={20} height={20} />}
+          {!text && (
+            <button type="button" className="omni-paste" onClick={paste} title="paste from clipboard">
+              <IconClipboard width={15} height={15} /> paste
+            </button>
+          )}
+          <button type="submit" className="omni-go" disabled={!text.trim() || busy} aria-label={isLink ? "save this link" : "search"}>
+            {busy ? <span className="spinner" /> : isLink ? <>save <IconArrowRight width={17} height={17} /></> : <IconSearch width={18} height={18} />}
           </button>
         </form>
 
-        <div className="save-row">
-          <div className="mode-switch" role="radiogroup" aria-label="download mode">
+        <div className="home-row">
+          <div className="seg" role="radiogroup" aria-label="what to save">
             {MODES.map((m) => (
               <button
                 key={m.mode}
                 role="radio"
                 aria-checked={settings.downloadMode === m.mode}
                 title={m.hint}
-                className={`mode-btn${settings.downloadMode === m.mode ? " active" : ""}`}
+                className={`seg-btn${settings.downloadMode === m.mode ? " active" : ""}`}
                 onClick={() => updateSettings({ downloadMode: m.mode })}
               >
                 {m.icon}
@@ -128,11 +162,42 @@ export default function SavePage() {
               </button>
             ))}
           </div>
-          <button className="mode-btn paste" onClick={paste}>
-            <IconClipboard width={17} height={17} />
-            paste
-          </button>
+          <a className="feed-cta" href={hrefFor(hasResults ? "/feed/search" : "/feed")}>
+            <IconPlay width={14} height={14} /> {hasResults ? "watch results as a feed" : "open your feed"}
+          </a>
+          <div className="services-anchor">
+            <button className="ghost-btn" onClick={() => setServicesOpen((o) => !o)} aria-expanded={servicesOpen}>
+              {servicesOpen ? "close" : "1000+ sites"}
+            </button>
+            {servicesOpen && (
+              <div className="services-popover">
+                <div className="chips">
+                  {FEATURED_SERVICES.map((s) => (
+                    <span key={s} className="service-chip">
+                      {s}
+                    </span>
+                  ))}
+                  <span className="service-chip more">+ 1000s more via yt-dlp</span>
+                </div>
+                <p className="services-note">
+                  listing a site only means the downloader is technically able to read it. it doesn't mean the site endorses or is
+                  connected to this app.
+                </p>
+              </div>
+            )}
+          </div>
         </div>
+
+        {!hasResults && chips.length > 0 && (
+          <div className="try-row">
+            <span className="try-label">try</span>
+            {chips.map((q) => (
+              <button key={q} className="try-chip" onClick={() => trySearch(q)}>
+                {q}
+              </button>
+            ))}
+          </div>
+        )}
 
         {error && (
           <div className="save-error" role="alert">
@@ -143,6 +208,8 @@ export default function SavePage() {
           </div>
         )}
       </div>
+
+      <div className="home-body">{hasResults ? <SearchResults env={env} /> : <ForYou library={library} history={history} env={env} />}</div>
 
       <footer className="save-footer">
         by continuing, you agree to the <a href={hrefFor("/about/terms")}>terms and ethics of use</a>
@@ -164,7 +231,6 @@ function PickerDialog({ picker, onClose, onPick }: { picker: PickerResponse; onC
       await startTunnelJob(id);
       onPick(id);
     } catch {
-      /* the queue panel will show the failure */
     }
   }
 
@@ -175,7 +241,7 @@ function PickerDialog({ picker, onClose, onPick }: { picker: PickerResponse; onC
   }, [onClose]);
 
   return (
-    <div className="dialog-backdrop" /* outside clicks never close dialogs (AGENTS.md) */>
+    <div className="dialog-backdrop" >
       <div className="dialog picker" role="dialog" aria-label="pick items">
         <div className="dialog-head">
           <h2>pick what to save</h2>

@@ -1,4 +1,3 @@
-// Shared helpers for repo scripts. Plain Node, no dependencies.
 import { spawn, spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,8 +11,6 @@ export const red = color(31);
 export const yellow = color(33);
 export const dim = color(2);
 
-/** Runs a command synchronously; returns { ok, code, out }. Never throws. */
-/** On Windows, .cmd shims (pnpm) need a shell; pass one joined string so Node doesn't warn (DEP0190). */
 const viaShell = (cmd, args) => [[cmd, ...args].map((a) => (/[\s"&|<>^]/.test(a) ? `"${a}"` : a)).join(" "), []];
 
 export function sh(cmd, args = [], opts = {}) {
@@ -23,7 +20,6 @@ export function sh(cmd, args = [], opts = {}) {
   return { ok: res.status === 0, code: res.status, out: `${res.stdout ?? ""}${res.stderr ?? ""}`.trim() };
 }
 
-/** Runs a command with inherited stdio; resolves to exit code. */
 export function runInherit(cmd, args = [], opts = {}) {
   return new Promise((resolve) => {
     const [c, a] = isWin ? viaShell(cmd, args) : [cmd, args];

@@ -1,10 +1,5 @@
 import type { VoiceMatchResponse, VoiceStandIn } from "@vpd/shared";
 
-/**
- * Saved voice-detective runs, per library item, in localStorage. Closing the modal (on purpose or not) never
- * loses a run: results are written the moment they arrive, even if the modal is already closed.
- * Audio from "say same words" is not stored (blobs); re-speaking is one click.
- */
 export interface SavedVoiceRun {
   id: string;
   at: string;
@@ -33,14 +28,12 @@ function read(): Store {
 function write(store: Store) {
   const ids = Object.keys(store);
   if (ids.length > MAX_MEDIA) {
-    // drop the media whose newest run is oldest
     ids.sort((a, b) => (store[a][0]?.at ?? "").localeCompare(store[b][0]?.at ?? ""));
     for (const id of ids.slice(0, ids.length - MAX_MEDIA)) delete store[id];
   }
   try {
     localStorage.setItem(KEY, JSON.stringify(store));
   } catch {
-    /* quota: keep going without persistence */
   }
 }
 
@@ -68,8 +61,6 @@ export function deleteRun(mediaId: string, runId: string) {
   write(store);
 }
 
-// ---------- audition audio (IndexedDB: blobs are too big for localStorage) ----------
-
 const DB = "vpd_voice";
 const STORE = "auditions";
 
@@ -91,7 +82,6 @@ async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBReq
   });
 }
 
-/** key: `${runId}|${voiceId}` */
 export const saveAudition = (runId: string, voiceId: string, blob: Blob) =>
   tx("readwrite", (s) => s.put(blob, `${runId}|${voiceId}`)).catch(() => undefined);
 

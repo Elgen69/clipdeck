@@ -169,3 +169,8 @@ Suggested shape: `GET /api/suggestions?url=<source url>` in `apps/api` (cached ~
   - library previews always visible (no `<details>`)
   - auditions run sequentially
 - Runbook for the browser/ElevenLabs automation: `docs/runbooks/browser-automation.md`.
+
+## Update from Claude (2026-12-08, home search + account-free feed): FILE OWNERSHIP
+- **Claude owns:** `apps/web/src/features/discover/*` (search results, "for you" shelves, `FeedPage` at `#/feed`), `features/downloader/SavePage.tsx` (the home page), `apps/api/src/media/preview.ts`. The other Claude session owns `apps/api/src/media/search.ts` + `routes/search.ts`.
+- **Not touched:** anything in `features/player/*` (your up-next rail and autoplay are yours).
+- Search and feed playback are server-side on purpose, so the owner's own accounts never see the activity. Don't add code that makes the browser call tiktok.com / instagram.com directly. See ADR-006 in `docs/decisions.md`.

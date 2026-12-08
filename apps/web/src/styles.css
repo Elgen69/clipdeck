@@ -1,4 +1,3 @@
-/* Global tokens + shell. Feature styles live next to their feature (e.g. features/player/player.css). */
 :root {
   --font: "IBM Plex Mono", "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
   --bg: #000;
@@ -17,6 +16,13 @@
   --radius: 11px;
   --radius-sm: 7px;
   --sidebar-w: 92px;
+  --font-ui: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --brand: #8b5cf6;
+  --brand-deep: #2e1065;
+  --lime: #c6ff3d;
+  --pink: #ff4fa3;
+  --on-lime: #12002e;
+  --glass: rgba(18, 12, 30, 0.72);
   color-scheme: dark;
 }
 
@@ -30,6 +36,7 @@
   --text: #111;
   --muted: #6b6b6b;
   --accent-soft: rgba(225, 29, 72, 0.12);
+  --glass: rgba(255, 255, 255, 0.78);
   color-scheme: light;
 }
 
@@ -52,22 +59,37 @@ button { cursor: pointer; }
 a { color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* ---------- shell ---------- */
 .shell { display: flex; height: 100%; }
 .main { flex: 1; min-width: 0; position: relative; overflow-y: auto; }
 
 .sidebar {
   width: var(--sidebar-w);
   flex-shrink: 0;
-  background: var(--surface);
-  border-right: 1px solid var(--border);
+  background:
+    radial-gradient(120% 40% at 50% 0%, rgba(139, 92, 246, 0.22), transparent 70%),
+    linear-gradient(180deg, #0c0716, #060409);
+  border-right: 1px solid rgba(139, 92, 246, 0.16);
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 12px 8px;
-  gap: 6px;
+  padding: 14px 10px;
+  gap: 4px;
+  font-family: var(--font-ui);
 }
-.sidebar-logo { width: 44px; height: 44px; display: grid; place-items: center; margin-bottom: 10px; color: var(--text); }
+:root[data-theme="light"] .sidebar {
+  background: radial-gradient(120% 40% at 50% 0%, rgba(139, 92, 246, 0.14), transparent 70%), #f7f5fb;
+  border-right-color: rgba(46, 16, 101, 0.1);
+}
+.sidebar-logo {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  transition: transform 220ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.sidebar-logo:hover { transform: rotate(-8deg) scale(1.08); }
 .sidebar-spacer { flex: 1; }
 .nav-item {
   width: 100%;
@@ -75,18 +97,34 @@ a { color: inherit; }
   flex-direction: column;
   align-items: center;
   gap: 5px;
-  padding: 10px 4px;
-  border-radius: var(--radius);
+  padding: 10px 4px 9px;
+  border-radius: 14px;
   color: var(--muted);
   text-decoration: none;
-  font-size: 11px;
+  font-size: 11.5px;
+  font-weight: 550;
   position: relative;
-  transition: background 120ms, color 120ms;
+  transition: background 140ms, color 140ms;
 }
-.nav-item:hover { color: var(--text); background: var(--surface-2); }
-.nav-item.active { background: var(--text); color: var(--bg); }
-.nav-item svg { width: 21px; height: 21px; }
-.nav-badge { position: absolute; top: 5px; right: 14px; font-size: 9px; }
+.nav-icon { display: grid; place-items: center; width: 36px; height: 28px; border-radius: 10px; transition: background 140ms, color 140ms, transform 140ms; }
+.nav-item:hover { color: var(--text); }
+.nav-item:hover .nav-icon { background: rgba(139, 92, 246, 0.16); }
+.nav-item.active { color: var(--text); }
+.nav-item.active .nav-icon { background: var(--lime); color: var(--on-lime); transform: translateY(-1px); box-shadow: 0 6px 18px -6px rgba(198, 255, 61, 0.55); }
+.nav-item svg { width: 20px; height: 20px; }
+.nav-badge {
+  position: absolute;
+  top: 3px;
+  right: 6px;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  padding: 1px 5px;
+  border-radius: 99px;
+  background: rgba(139, 92, 246, 0.28);
+  color: #e9ddff;
+}
+:root[data-theme="light"] .nav-badge { color: var(--brand-deep); }
 
 @media (max-width: 640px) {
   .shell { flex-direction: column-reverse; }
@@ -95,7 +133,6 @@ a { color: inherit; }
   .nav-item { min-width: 64px; }
 }
 
-/* ---------- shared building blocks (use these in features) ---------- */
 .page { max-width: 760px; margin: 0 auto; padding: 32px 24px 64px; }
 .page-title { font-size: 20px; font-weight: 600; margin-bottom: 18px; }
 .section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 14px; }

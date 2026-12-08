@@ -12,7 +12,6 @@ import { registerFile } from "../storage/library.js";
 import type { Tunnel } from "../tunnels.js";
 
 const TERMINAL: JobStatus[] = ["done", "error", "cancelled"];
-/** reads status through a function so TS doesn't keep a stale narrowing across awaits */
 const cancelled = (job: Job) => job.status === "cancelled";
 const num = (v: string | undefined) => (v === undefined || v === "NA" || v === "None" || v === "" ? null : Number(v));
 
@@ -22,13 +21,11 @@ function killTree(child: ChildProcess) {
   else child.kill("SIGTERM");
 }
 
-/** Downloads share one lane; GPU-heavy tasks (upscaling) run one at a time in their own lane. */
 type Lane = "download" | "gpu";
 
 export interface TaskContext {
   job: Job;
   update(patch: Partial<Job>, throttle?: boolean): void;
-  /** registers a child process so cancel() can kill it */
   track(child: ChildProcess): void;
   cancelled(): boolean;
 }
@@ -56,7 +53,6 @@ class JobQueue extends EventEmitter {
     child.on("close", () => set.delete(child));
   }
 
-  /** all jobs, or only those owned by `owner` (public mode scoping) */
   list(owner?: string) {
     const all = [...this.jobs.values()];
     return (owner ? all.filter((j) => this.owners.get(j.id) === owner) : all).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -66,7 +62,6 @@ class JobQueue extends EventEmitter {
     return this.owners.get(id);
   }
 
-  /** jobs whose tunnel has expired (public mode deletes them and their files) */
   expired(now = Date.now()) {
     return [...this.tunnels.values()].filter((t) => t.exp < now);
   }
@@ -75,7 +70,6 @@ class JobQueue extends EventEmitter {
     return this.jobs.get(id) ?? null;
   }
 
-  /** Starts (or returns the existing) job for a tunnel. */
   start(tunnel: Tunnel, tunnelUrl: string): Job {
     if (tunnel.jobId) {
       const existing = this.jobs.get(tunnel.jobId);
@@ -114,7 +108,6 @@ class JobQueue extends EventEmitter {
     return job;
   }
 
-  /** Queues a non-download task (e.g. an upscale) that shows up in the processing queue like any job. */
   startTask(meta: Pick<Job, "url" | "service" | "title" | "filename">, run: TaskRunner, lane: Lane = "gpu"): Job {
     const now = new Date().toISOString();
     const job: Job = {
@@ -207,7 +200,7 @@ class JobQueue extends EventEmitter {
         work
           .catch((err) => {
             console.error(`[job ${job.id}]`, err);
-            for (const proc of this.procs.get(job.id) ?? []) killTree(proc); // don't leave helpers running
+            for (const proc of this.procs.get(job.id) ?? []) killTree(proc);
             const code = typeof err === "string" && err.startsWith("error.") ? err : "error.api.fetch.critical";
             if (!TERMINAL.includes(job.status)) this.update(job, { status: "error", error: code, stage: "failed", speed: null, eta: null });
           })
@@ -360,7 +353,6 @@ class JobQueue extends EventEmitter {
     });
   }
 
-  /** Absolute file path of a finished job. */
   async fileFor(job: Job) {
     if (job.status !== "done" || !job.mediaId) return null;
     const { stores } = await import("../storage/adapters.js");

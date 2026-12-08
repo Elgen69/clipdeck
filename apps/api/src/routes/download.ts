@@ -24,7 +24,6 @@ export function baseUrl(req: IncomingMessage) {
 const fail = (res: ServerResponse, code: ErrorCode, context?: { service?: string; limit?: number }, status = 400) =>
   sendJson(res, status, { status: "error", error: { code, ...(context ? { context } : {}) } } satisfies DownloadResponse);
 
-/** GET / */
 export function instanceInfo(req: IncomingMessage, res: ServerResponse) {
   const info: InstanceInfo = {
     clipdeck: { version: config.version, url: baseUrl(req), startTime, services: [...FEATURED_SERVICES] },
@@ -34,7 +33,6 @@ export function instanceInfo(req: IncomingMessage, res: ServerResponse) {
   sendJson(res, 200, info);
 }
 
-/** POST / */
 export async function requestMedia(req: IncomingMessage, res: ServerResponse) {
   if (config.apiKey) {
     const auth = req.headers.authorization ?? "";
@@ -58,7 +56,7 @@ export async function requestMedia(req: IncomingMessage, res: ServerResponse) {
   const owner = clientOwner(req);
 
   if (config.isPublic) {
-    request.cookiesFromBrowser = "none"; // never read the server's browser for strangers
+    request.cookiesFromBrowser = "none";
     if (!(await isPublicUrl(request.url))) return fail(res, "error.api.link.invalid");
   }
   if (config.maxJobsPerClient > 0) {
@@ -102,17 +100,14 @@ export async function requestMedia(req: IncomingMessage, res: ServerResponse) {
   const tunnel = createTunnel({ request, service: info.service, title: info.title, filename: info.filename, owner });
   if (config.isPublic) tunnel.home = path.join(ephemeralDir, tunnel.id);
   const url = tunnelUrl(base, tunnel);
-  // Download into the library right away; the signed tunnel serves the finished file.
   queue.start(tunnel, url);
   sendJson(res, 200, { status: "tunnel", url, filename: info.filename } satisfies DownloadResponse);
 }
 
-/** POST /session: Turnstile isn't used on a local instance. */
 export function session(_req: IncomingMessage, res: ServerResponse) {
   fail(res, "error.api.auth.not_configured");
 }
 
-/** GET /tunnel: starts the job if needed, waits for it, then streams the file (Range supported). */
 export async function tunnel(req: IncomingMessage, res: ServerResponse, params: URLSearchParams) {
   const found = verifyTunnel(params);
   if (!found.ok) return sendStatus(res, found.status);

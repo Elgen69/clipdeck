@@ -1,16 +1,3 @@
-/**
- * Real-time GPU video upscaler & polish renderer (WebGL2).
- *
- * Runs directly on the browser's GPU at video framerate (zero server load,
- * zero re-encoding wait):
- *   1. Edge-preserving luma-weighted bilateral deblock/denoise (reduces
- *      macroblocking on low-bitrate 360p/480p web streams).
- *   2. Contrast Adaptive Sharpening (CAS) — sharpens real edges while
- *      clamping flat/noisy regions to prevent ringing/halos.
- *   3. Subtle S-curve micro-contrast and vibrance polish.
- *   4. Optional split-screen before/after comparison divider.
- */
-
 export type PolishPreset = "off" | "subtle" | "crisp" | "vivid";
 
 export const POLISH_PRESETS: readonly PolishPreset[] = ["off", "subtle", "crisp", "vivid"] as const;

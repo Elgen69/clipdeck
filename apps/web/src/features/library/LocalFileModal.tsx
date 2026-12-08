@@ -34,7 +34,6 @@ function getExt(name: string): string {
   return idx >= 0 ? name.slice(idx).toLowerCase() : "";
 }
 
-/** Validates a local PC file in the browser, previews its frame/metadata, and lets the user choose what to do with it. */
 export function LocalFileModal({
   file,
   mode,
@@ -67,7 +66,6 @@ export function LocalFileModal({
         ? `file is ${formatBytes(file.size)}, which exceeds the ${formatBytes(maxUploadBytes)} upload limit.`
         : null;
 
-  // Close on Escape
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !busy) onClose();
@@ -76,7 +74,6 @@ export function LocalFileModal({
     return () => window.removeEventListener("keydown", onKey);
   }, [busy, onClose]);
 
-  // Client-side preview probe (zero upload needed to validate & preview frame)
   useEffect(() => {
     if (!extValid || file.size === 0) return;
     if (AUDIO_EXTS.has(ext)) {
@@ -144,7 +141,6 @@ export function LocalFileModal({
           return;
         }
       } catch {
-        /* ignore canvas capture errors */
       }
       finish(null);
     };
@@ -187,7 +183,7 @@ export function LocalFileModal({
   };
 
   return (
-    <div className="modal-backdrop" /* outside clicks never close dialogs (AGENTS.md) */>
+    <div className="modal-backdrop" >
       <div className="modal-card" role="dialog" aria-label={mode === "import" ? "add file to library" : "validate local file"}>
         <div className="modal-head">
           <h2>{mode === "import" ? "add video to library" : "confirm local file"}</h2>

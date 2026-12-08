@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import type { InstanceFeatures, Job } from "@vpd/shared";
 import { getInstanceInfo, mediaDownloadUrl } from "./api";
 
-/** What the connected API offers (local vs public instance). Until it answers, assume a local instance. */
 const LOCAL: InstanceFeatures = { mode: "local", library: true, serverEnhance: true, cookies: true };
 
 let current: InstanceFeatures = LOCAL;
@@ -33,7 +32,6 @@ export function useInstance(): InstanceFeatures {
   return f;
 }
 
-/** Where to fetch a finished job's file: the library on a local instance, the signed tunnel on a public one. */
 export function jobFileUrl(job: Job): string | null {
   if (current.library && job.mediaId) return mediaDownloadUrl(job.mediaId);
   return job.tunnelUrl || null;

@@ -1,11 +1,7 @@
 import { ENHANCE_ERRORS } from "./enhance.js";
+import { SEARCH_ERRORS } from "./search.js";
 import { VOICE_ERRORS } from "./voice.js";
-/**
- * ClipDeck HTTP API contract.
- *
- * Shared request/response shapes, enums, defaults, and strict validators used
- * across apps/api and apps/web.
- */
+/** ClipDeck HTTP API contract. */
 
 export const DOWNLOAD_MODES = ["auto", "audio", "mute"] as const;
 export const VIDEO_QUALITIES = ["max", "4320", "2160", "1440", "1080", "720", "480", "360", "240", "144"] as const;
@@ -39,20 +35,16 @@ export interface DownloadRequest {
   disableMetadata?: boolean;
   alwaysProxy?: boolean;
   localProcessing?: LocalProcessing;
-  /** ISO 639-1 */
   subtitleLang?: string;
   youtubeVideoCodec?: YoutubeVideoCodec;
   youtubeVideoContainer?: YoutubeVideoContainer;
-  /** ISO 639-1 */
   youtubeDubLang?: string;
   convertGif?: boolean;
   allowH265?: boolean;
   tiktokFullAudio?: boolean;
   youtubeBetterAudio?: boolean;
   youtubeHLS?: boolean;
-  /** extension: pass login cookies from a local browser to yt-dlp */
   cookiesFromBrowser?: CookieBrowser;
-  /** extension: losslessly remux fragmented MP4s so they seek (default true) */
   remuxFragmented?: boolean;
 }
 
@@ -79,8 +71,6 @@ export const DOWNLOAD_DEFAULTS: Omit<ResolvedRequest, "url"> = {
   cookiesFromBrowser: "none",
   remuxFragmented: true,
 };
-
-// ---------- responses of POST / ----------
 
 export interface TunnelResponse {
   status: "tunnel" | "redirect";
@@ -121,7 +111,6 @@ export interface PickerItem {
   type: "photo" | "video" | "gif";
   url: string;
   thumb?: string;
-  /** extension: entry title, for nicer pickers */
   title?: string;
 }
 
@@ -147,23 +136,18 @@ export interface InstanceInfo {
   clipdeck: {
     version: string;
     url: string;
-    /** unix ms, as a string */
     startTime: string;
     turnstileSitekey?: string;
     services: string[];
   };
   git: { commit: string; branch: string; remote: string };
-  /** instance feature flags */
   vpd?: InstanceFeatures;
 }
 
 export interface InstanceFeatures {
   mode: "local" | "public";
-  /** server library + player + /api/media */
   library: boolean;
-  /** server-side upscaler (public instances upscale on the visitor's GPU instead) */
   serverEnhance: boolean;
-  /** cookiesFromBrowser is honoured */
   cookies: boolean;
 }
 
@@ -232,6 +216,7 @@ export function errorMessage(code: string): string {
     (ERROR_MESSAGES as Record<string, string>)[code] ??
     (ENHANCE_ERRORS as Record<string, string>)[code] ??
     (VOICE_ERRORS as Record<string, string>)[code] ??
+    (SEARCH_ERRORS as Record<string, string>)[code] ??
     code
   );
 }

@@ -80,7 +80,6 @@ export function VoiceMatchDialog({ media, initialStartSec = 0, onClose }: VoiceM
     setDurationSec(run.durationSec);
     setStandIns(run.standIns ?? {});
     setError(run.error);
-    // bring back every "say same words" clip that was already generated for this run
     void loadAuditions(run.id).then((saved) => {
       if (runIdRef.current !== run.id) return;
       const urls: Record<string, string> = {};
@@ -95,12 +94,11 @@ export function VoiceMatchDialog({ media, initialStartSec = 0, onClose }: VoiceM
   useEffect(() => {
     void getVoiceCapabilities().then(setCaps);
     const last = listRuns(media.id)[0];
-    if (last) loadRun(last); // reopen where you left off
+    if (last) loadRun(last);
     return () => revokeAllAuditions();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // keep transcript edits with the saved run
   useEffect(() => {
     if (!runId) return;
     const t = window.setTimeout(() => patchRun(media.id, runId, { transcript: transcriptDraft }), 400);
@@ -122,7 +120,6 @@ export function VoiceMatchDialog({ media, initialStartSec = 0, onClose }: VoiceM
         if (val.trim()) localStorage.setItem(LS_ELEVEN_KEY, val.trim());
         else localStorage.removeItem(LS_ELEVEN_KEY);
       } catch {
-        /* ignore */
       }
     }
   };
@@ -133,7 +130,6 @@ export function VoiceMatchDialog({ media, initialStartSec = 0, onClose }: VoiceM
       if (checked && apiKey.trim()) localStorage.setItem(LS_ELEVEN_KEY, apiKey.trim());
       else localStorage.removeItem(LS_ELEVEN_KEY);
     } catch {
-      /* ignore */
     }
   };
 
@@ -176,7 +172,7 @@ export function VoiceMatchDialog({ media, initialStartSec = 0, onClose }: VoiceM
   const auditionTop = async (voiceIds: string[], textToSpeak: string) => {
     const cleanText = textToSpeak.replace(/\s+/g, " ").trim().slice(0, 240);
     if (!cleanText || voiceIds.length === 0) return;
-    for (const id of voiceIds) await runAudition(id, cleanText); // one at a time: ElevenLabs limits concurrent requests
+    for (const id of voiceIds) await runAudition(id, cleanText);
   };
 
   const handleDownloadClip = async () => {
@@ -222,7 +218,7 @@ export function VoiceMatchDialog({ media, initialStartSec = 0, onClose }: VoiceM
     if ("error" in res) {
       const msg = errorMessage(res.error);
       setError(msg);
-      saveRun(media.id, { ...base, error: msg }); // saved even if the modal was closed meanwhile
+      saveRun(media.id, { ...base, error: msg });
       setRuns(listRuns(media.id));
       return;
     }
@@ -233,7 +229,6 @@ export function VoiceMatchDialog({ media, initialStartSec = 0, onClose }: VoiceM
     saveRun(media.id, { ...base, result: res.data, transcript: spoken });
     setRuns(listRuns(media.id));
 
-    // Automatically audition top 3 candidates speaking the EXACT transcribed words!
     if (autoAuditionTop3 && spoken && res.data.voices.length > 0) {
       const topIds = res.data.voices.slice(0, 3).map((v) => v.voiceId);
       void auditionTop(topIds, spoken);
@@ -246,7 +241,6 @@ export function VoiceMatchDialog({ media, initialStartSec = 0, onClose }: VoiceM
       setCopiedId(id);
       window.setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1500);
     } catch {
-      /* ignore */
     }
   };
 
@@ -258,7 +252,7 @@ export function VoiceMatchDialog({ media, initialStartSec = 0, onClose }: VoiceM
   const hasKey = Boolean(apiKey.trim() || caps?.serverKeyConfigured);
 
   return (
-    <div className="modal-backdrop" /* outside clicks never close dialogs (AGENTS.md) */>
+    <div className="modal-backdrop" >
       <div className="modal-card voice-card" role="dialog" aria-label="automated elevenlabs voice detective">
         <div className="modal-head">
           <h2>automated elevenlabs voice detective</h2>
@@ -316,7 +310,6 @@ export function VoiceMatchDialog({ media, initialStartSec = 0, onClose }: VoiceM
           each candidate so you can A/B compare by ear.
         </div>
 
-        {/* Timeframe picker */}
         <div className="voice-window-row">
           <label className="modal-field voice-start-field">
             <span>start (sec) · {formatDuration(startSec)}</span>
@@ -476,7 +469,6 @@ export function VoiceMatchDialog({ media, initialStartSec = 0, onClose }: VoiceM
           </div>
         )}
 
-        {/* Automated A/B Comparison Results */}
         {result && (
           <>
             <div className="voice-steps">
@@ -487,7 +479,6 @@ export function VoiceMatchDialog({ media, initialStartSec = 0, onClose }: VoiceM
               ))}
             </div>
 
-            {/* Original Clip + Editable Transcribed Words */}
             <div className="voice-ab-box">
               <div className="voice-ab-head">
                 <span>
@@ -527,7 +518,6 @@ export function VoiceMatchDialog({ media, initialStartSec = 0, onClose }: VoiceM
               )}
             </div>
 
-            {/* Candidate ElevenLabs Voices */}
             <div className="voice-results">
               {result.voices.length === 0 ? (
                 <div className="empty-state" style={{ padding: "20px 10px" }}>

@@ -33,6 +33,9 @@ importers:
       '@vpd/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      hls.js:
+        specifier: ^1.7.4
+        version: 1.7.4
       mp4-muxer:
         specifier: ^5.2.2
         version: 5.2.2
@@ -586,6 +589,9 @@ packages:
 
   guid-typescript@1.0.9:
     resolution: {integrity: sha512-Y8T4vYhEfwJOTbouREvG+3XDsjr8E3kIr7uf+JZ0BYloFsttiHU0WfvANVsR7TxNUJa/WpCnw/Ino/p+DeBhBQ==}
+
+  hls.js@1.7.4:
+    resolution: {integrity: sha512-3GlxGdPvT2YHvQYOt+yOzT/DEior/qJVNIylHA77kgeoBTdQQqi70GwefNEUmHQeNGyjC8U62+bruqW/Tpm+tg==}
 
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
@@ -1168,6 +1174,8 @@ snapshots:
   gensync@1.0.0-beta.2: {}
 
   guid-typescript@1.0.9: {}
+
+  hls.js@1.7.4: {}
 
   js-tokens@4.0.0: {}
 
