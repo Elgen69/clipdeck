@@ -1,0 +1,220 @@
+/* Floating rectangular discovery cards along the right edge of the player stage */
+.suggest-rail {
+  position: absolute;
+  top: 14px;
+  right: 12px;
+  bottom: 92px;
+  z-index: 23;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+  max-width: 280px;
+  transition: opacity 200ms ease, transform 200ms ease;
+}
+
+/* Fade out subtly when controls auto-hide, unless user hovers the rail directly */
+.player-stage.ui-hidden .suggest-rail:not(:hover) {
+  opacity: 0.16;
+  transform: translateX(10px);
+}
+
+.suggest-rail-head {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(14, 14, 17, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(10px);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.86);
+  letter-spacing: 0.02em;
+}
+
+.suggest-list {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 7px;
+  overflow-y: auto;
+  padding: 2px 2px 6px 8px;
+  scrollbar-width: none;
+}
+
+.suggest-list::-webkit-scrollbar {
+  display: none;
+}
+
+/* Compact floating rectangular card that expands sleekly on hover */
+.suggest-card {
+  width: 196px;
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 9px;
+  background: rgba(14, 14, 17, 0.66);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  backdrop-filter: blur(12px);
+  color: #fff;
+  text-align: left;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+  opacity: 0.82;
+  transition:
+    width 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background 150ms ease,
+    border-color 150ms ease,
+    opacity 150ms ease;
+}
+
+.suggest-card:hover,
+.suggest-card:focus-within {
+  width: 268px;
+  opacity: 1;
+  transform: translateX(-4px);
+  background: rgba(18, 18, 22, 0.94);
+  border-color: rgba(255, 255, 255, 0.32);
+}
+
+.suggest-thumb {
+  position: relative;
+  width: 72px;
+  min-width: 72px;
+  height: 46px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.6);
+  align-self: center;
+}
+
+.suggest-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.suggest-dur {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.82);
+  font-size: 9.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+
+.suggest-body {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 3px;
+}
+
+.suggest-title {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.suggest-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  font-size: 9.5px;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.suggest-tag {
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.suggest-tag.accent {
+  background: rgba(225, 29, 72, 0.3);
+  color: #fda4af;
+}
+
+.suggest-tag.lib {
+  background: rgba(34, 197, 94, 0.22);
+  color: #86efac;
+}
+
+.suggest-actions {
+  display: none;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+}
+
+.suggest-card:hover .suggest-actions,
+.suggest-card:focus-within .suggest-actions {
+  display: flex;
+}
+
+.suggest-act-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  height: 21px;
+  padding: 0 7px;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.suggest-act-btn:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.suggest-act-btn.primary {
+  background: var(--accent);
+  border-color: transparent;
+}
+
+.suggest-act-btn.done {
+  background: rgba(34, 197, 94, 0.26);
+  border-color: rgba(34, 197, 94, 0.45);
+  color: #86efac;
+}
+
+.suggest-act-btn:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+@media (max-width: 720px) {
+  .suggest-rail {
+    display: none;
+  }
+}

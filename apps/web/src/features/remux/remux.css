@@ -1,0 +1,113 @@
+/* Remux tool page styles */
+.remux-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.remux-title-row .page-title {
+  margin-bottom: 0;
+}
+
+.beta-pill {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.remux-drop {
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: 36px 20px;
+  text-align: center;
+  cursor: pointer;
+  margin-bottom: 16px;
+  transition: background 120ms, border-color 120ms;
+}
+
+.remux-drop:hover,
+.remux-drop.drag-over {
+  background: var(--surface-2);
+  border-color: var(--accent);
+}
+
+.remux-drop-title {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.remux-drop-sub {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 14px;
+  line-height: 1.6;
+}
+
+.remux-formats {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 12px;
+}
+
+.remux-error {
+  border-color: rgba(239, 68, 68, 0.45);
+  color: var(--danger);
+}
+
+.remux-compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 12px 0 14px;
+}
+
+.probe-box {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+}
+
+.probe-head {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.probe-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.probe-row:last-child {
+  border-bottom: 0;
+}
+
+.probe-ok {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.probe-warn {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.remux-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}

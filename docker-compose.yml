@@ -1,0 +1,36 @@
+# Public instance: `cp .env.example .env`, set WEB_DOMAIN / API_DOMAIN / TUNNEL_SECRET, then `docker compose up -d --build`.
+services:
+  api:
+    build: { context: ., target: api }
+    restart: unless-stopped
+    environment:
+      APP_MODE: public
+      API_URL: https://${API_DOMAIN:?set API_DOMAIN in .env}
+      TUNNEL_SECRET: ${TUNNEL_SECRET:?set TUNNEL_SECRET in .env (openssl rand -hex 32)}
+      RATELIMIT_MAX: ${RATELIMIT_MAX:-20}
+      DURATION_LIMIT: ${DURATION_LIMIT:-10800}
+      MAX_CONCURRENT_DOWNLOADS: ${MAX_CONCURRENT_DOWNLOADS:-4}
+    volumes:
+      - vpd-data:/data
+
+  web:
+    build:
+      context: .
+      target: web
+      args:
+        VITE_API_URL: https://${API_DOMAIN}
+    restart: unless-stopped
+    environment:
+      WEB_DOMAIN: ${WEB_DOMAIN:?set WEB_DOMAIN in .env}
+      API_DOMAIN: ${API_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy-data:/data
+    depends_on: [api]
+
+volumes:
+  vpd-data:
+  caddy-data:

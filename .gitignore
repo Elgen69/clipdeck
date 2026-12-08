@@ -1,0 +1,49 @@
+# Dependencies & build outputs
+node_modules/
+.pnpm-store/
+dist/
+build/
+.next/
+out/
+__pycache__/
+*.tsbuildinfo
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+cookies.txt
+*.cookies
+
+# Local databases & downloaded media
+data/
+media/
+downloads/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.mp4
+*.mkv
+*.webm
+*.mov
+*.m4v
+*.mp3
+*.m4a
+*.ogg
+*.opus
+*.wav
+*.remux.*
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+
+# Local tool binaries (pnpm tools:upscaler)
+tools/
+
+# Built by `pnpm models:web` (from the Real-ESRGAN release weights)
+apps/web/public/models/
+
+# browser automation session file
+scripts/browser/.session

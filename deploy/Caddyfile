@@ -1,0 +1,19 @@
+# WEB_DOMAIN serves the app, API_DOMAIN the cobalt-compatible API. Caddy gets TLS certificates automatically.
+{$WEB_DOMAIN} {
+	root * /srv
+	encode zstd gzip
+	file_server
+	try_files {path} /index.html
+	@static path /assets/* /models/*
+	header @static Cache-Control "public, max-age=2592000, immutable"
+	header {
+		Referrer-Policy "no-referrer"
+		X-Content-Type-Options "nosniff"
+	}
+}
+
+{$API_DOMAIN} {
+	reverse_proxy api:9000 {
+		flush_interval -1
+	}
+}

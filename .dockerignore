@@ -1,0 +1,13 @@
+**/node_modules
+**/dist
+.git
+.env
+.env.*
+!.env.example
+media
+data
+tools
+*.mp4
+*.mkv
+*.webm
+apps/web/public/models

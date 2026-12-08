@@ -1,0 +1,32 @@
+{
+  "name": "video-player-and-downloader",
+  "private": true,
+  "version": "0.1.0",
+  "license": "MIT",
+  "description": "cobalt-compatible media downloader (yt-dlp + ffmpeg) with a processing queue, library, remux tool and a keyboard-first player.",
+  "packageManager": "pnpm@9.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm -r --parallel --filter @vpd/api --filter @vpd/web dev",
+    "dev:api": "pnpm --filter @vpd/api dev",
+    "dev:web": "pnpm --filter @vpd/web dev",
+    "start": "pnpm -r --parallel --filter @vpd/api --filter @vpd/web start",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "tools:check": "node scripts/doctor.mjs",
+    "tools:update": "node scripts/update-tools.mjs",
+    "tools:upscaler": "node scripts/install-upscaler.mjs",
+    "models:web": "python scripts/build-web-model.py",
+    "smoke": "node scripts/smoke.mjs",
+    "smoke:online": "node scripts/smoke.mjs --online",
+    "e2e:upscale": "node scripts/e2e-upscale.mjs",
+    "verify": "node scripts/verify.mjs",
+    "icons": "node scripts/build-icons.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}
